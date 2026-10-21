@@ -4311,3 +4311,6 @@ When setting a property like MORE to the a spell or skill defname, trying to rea
   - If you add `WebIdentity` and set `WebIdentityForce` to 1, it will prohibit any client without web identity to log in
   - If you don't add `WebIdentity`, behavior will stay as it was
   
+
+07-12-2026, DavideRei
+- Fixed: when choosing the resource of a REGIONTYPE for a char, the skill check was made with Skill_MakeItem on the REAP item, so it used the SKILLMAKE of that item (the requirements to craft it). It now checks the SKILL of the REGIONRESOURCE (its lowest value) against the gathering skill in use. @ResourceTest is now called also for resources with no REAP item.
