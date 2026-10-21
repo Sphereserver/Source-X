@@ -222,45 +222,45 @@ bool CRegion::MakeRegionDefname()
     return true;
 }
 
-enum RC_TYPE : int // Even if it would implicitly be set to int, specify it to silence UBSanitizer.
+enum REGC_TYPE : int // Even if it would implicitly be set to int, specify it to silence UBSanitizer.
 {
-	RC_ANNOUNCE,
-	RC_ARENA,
-	RC_BUILDABLE,
-	RC_CLIENTS,
-	RC_COLDCHANCE,
-    RC_DEFNAME,
-	RC_EVENTS,
-	RC_FLAGS,
-	RC_GATE,
-	RC_GROUP,
-	RC_GUARDED,
-	RC_ISEVENT,
-	RC_MAGIC,
-	RC_MAP,
-	RC_MARK,		// recall in teleport as well.
-	RC_NAME,
-	RC_NOBUILD,
-	RC_NODECAY,
-	RC_NOPVP,
-	RC_P,
-	RC_RAINCHANCE,
-	RC_RECALL,	// recall out
-	RC_RECALLIN,
-	RC_RECALLOUT,
-	RC_RECT,
-	RC_SAFE,
-	RC_TAG,
-	RC_TAG0,
-	RC_TAGAT,
-	RC_TAGCOUNT,
-	RC_TYPEREGION,
-	RC_UID,
-	RC_UNDERGROUND,
-	RC_QTY
+	REGC_ANNOUNCE,
+	REGC_ARENA,
+	REGC_BUILDABLE,
+	REGC_CLIENTS,
+	REGC_COLDCHANCE,
+    REGC_DEFNAME,
+	REGC_EVENTS,
+	REGC_FLAGS,
+	REGC_GATE,
+	REGC_GROUP,
+	REGC_GUARDED,
+	REGC_ISEVENT,
+	REGC_MAGIC,
+	REGC_MAP,
+	REGC_MARK,		// recall in teleport as well.
+	REGC_NAME,
+	REGC_NOBUILD,
+	REGC_NODECAY,
+	REGC_NOPVP,
+	REGC_P,
+	REGC_RAINCHANCE,
+	REGC_RECALL,	// recall out
+	REGC_RECALLIN,
+	REGC_RECALLOUT,
+	REGC_RECT,
+	REGC_SAFE,
+	REGC_TAG,
+	REGC_TAG0,
+	REGC_TAGAT,
+	REGC_TAGCOUNT,
+	REGC_TYPEREGION,
+	REGC_UID,
+	REGC_UNDERGROUND,
+	REGC_QTY
 };
 
-lpctstr const CRegion::sm_szLoadKeys[RC_QTY+1] =	// static (Sorted)
+lpctstr const CRegion::sm_szLoadKeys[REGC_QTY+1] =	// static (Sorted)
 {
 	"ANNOUNCE",
 	"ARENA",
@@ -304,7 +304,7 @@ bool CRegion::r_WriteVal( lpctstr ptcKey, CSString & sVal, CTextConsole * pSrc, 
 	ADDTOCALLSTACK("CRegion::r_WriteVal");
 	EXC_TRY("WriteVal");
 	bool fZero = false;
-	RC_TYPE index = (RC_TYPE) FindTableHeadSorted( ptcKey, sm_szLoadKeys, ARRAY_COUNT( sm_szLoadKeys )-1 );
+	REGC_TYPE index = (REGC_TYPE) FindTableHeadSorted( ptcKey, sm_szLoadKeys, ARRAY_COUNT( sm_szLoadKeys )-1 );
 	if ( index < 0 )
 	{
 		return (fNoCallParent ? false : CScriptObj::r_WriteVal( ptcKey, sVal, pSrc ));
@@ -312,16 +312,16 @@ bool CRegion::r_WriteVal( lpctstr ptcKey, CSString & sVal, CTextConsole * pSrc, 
 
 	switch ( index )
 	{
-		case RC_ANNOUNCE:
+		case REGC_ANNOUNCE:
 			sVal.FormatVal( IsFlag(REGION_FLAG_ANNOUNCE));
 			break;
-		case RC_ARENA:
+		case REGC_ARENA:
 			sVal.FormatVal( IsFlag(REGION_FLAG_ARENA));
 			break;
-		case RC_BUILDABLE:
+		case REGC_BUILDABLE:
 			sVal.FormatVal( ! IsFlag(REGION_FLAG_NOBUILDING));
 			break;
-		case RC_CLIENTS:
+		case REGC_CLIENTS:
         {
             int iClients = 0;
             for (int i = 0; ; ++i)
@@ -334,61 +334,61 @@ bool CRegion::r_WriteVal( lpctstr ptcKey, CSString & sVal, CTextConsole * pSrc, 
             sVal.FormatVal(iClients);
             break;
         }
-        case RC_DEFNAME: // "DEFNAME" = for the speech system.
+        case REGC_DEFNAME: // "DEFNAME" = for the speech system.
             sVal = GetResourceName();
             break;
-		case RC_EVENTS:
+		case REGC_EVENTS:
 			m_Events.WriteResourceRefList( sVal );
 			break;
-		case RC_ISEVENT:
+		case REGC_ISEVENT:
 			if ( ptcKey[7] != '.' )
 				return false;
 			ptcKey += 8;
             sVal = m_Events.ContainsResourceName(RES_REGIONTYPE, ptcKey) ? "1" : "0";
             break;
-		case RC_FLAGS:
+		case REGC_FLAGS:
 			sVal.FormatHex( GetRegionFlags() );
 			break;
-		case RC_GATE:
+		case REGC_GATE:
 			sVal.FormatVal( ! IsFlag(REGION_ANTIMAGIC_GATE));
 			break;
-		case RC_GROUP:
+		case REGC_GROUP:
 			sVal = m_sGroup;
 			break;
-		case RC_GUARDED:
+		case REGC_GUARDED:
 			sVal.FormatVal( IsFlag(REGION_FLAG_GUARDED));
 			break;
-		case RC_MAGIC:
+		case REGC_MAGIC:
 			sVal.FormatVal( ! IsFlag(REGION_ANTIMAGIC_ALL));
 			break;
-		case RC_MAP:
+		case REGC_MAP:
 			sVal.FormatVal( m_pt.m_map );
 			break;
-		case RC_MARK:
-		case RC_RECALLIN:
+		case REGC_MARK:
+		case REGC_RECALLIN:
 			sVal.FormatVal( ! IsFlag(REGION_ANTIMAGIC_RECALL_IN));
 			break;
-		case RC_NAME:
+		case REGC_NAME:
 			// The previous name was really the DEFNAME ???
 			sVal = GetName();
 			break;
-		case RC_NOBUILD:
+		case REGC_NOBUILD:
 			sVal.FormatVal( IsFlag(REGION_FLAG_NOBUILDING));
 			break;
-		case RC_NODECAY:
+		case REGC_NODECAY:
 			sVal.FormatVal( IsFlag(REGION_FLAG_NODECAY));
 			break;
-		case RC_NOPVP:
+		case REGC_NOPVP:
 			sVal.FormatVal( IsFlag(REGION_FLAG_NO_PVP));
 			break;
-		case RC_P:
+		case REGC_P:
 			sVal = m_pt.WriteUsed();
 			break;
-		case RC_RECALL:
-		case RC_RECALLOUT:
+		case REGC_RECALL:
+		case REGC_RECALLOUT:
 			sVal.FormatVal( ! IsFlag(REGION_ANTIMAGIC_RECALL_OUT));
 			break;
-		case RC_RECT:
+		case REGC_RECT:
 			{
 				size_t iQty = m_Rects.size();
 				ptcKey += 4;
@@ -414,13 +414,13 @@ bool CRegion::r_WriteVal( lpctstr ptcKey, CSString & sVal, CTextConsole * pSrc, 
 				sVal = m_Rects[iRect].Write();
 				return true;
 			}
-		case RC_SAFE:
+		case REGC_SAFE:
 			sVal.FormatVal( IsFlag(REGION_FLAG_SAFE));
 			break;
-		case RC_TAGCOUNT:
+		case REGC_TAGCOUNT:
 			sVal.FormatSTVal( m_TagDefs.GetCount() );
 			break;
-		case RC_TAGAT:
+		case REGC_TAGAT:
 			{
 				ptcKey += 5; // eat the 'TAGAT'
 				if ( *ptcKey == '.' ) // do we have an argument?
@@ -455,11 +455,11 @@ bool CRegion::r_WriteVal( lpctstr ptcKey, CSString & sVal, CTextConsole * pSrc, 
 				return false;
 			}
 			break;
-		case RC_TAG0:
+		case REGC_TAG0:
 			fZero = true;
 			++ptcKey;
 			FALLTHROUGH;
-		case RC_TAG:	// "TAG" = get/set a local tag.
+		case REGC_TAG:	// "TAG" = get/set a local tag.
 			{
 				if ( ptcKey[3] != '.' )
 					return false;
@@ -467,7 +467,7 @@ bool CRegion::r_WriteVal( lpctstr ptcKey, CSString & sVal, CTextConsole * pSrc, 
 				sVal = m_TagDefs.GetKeyStr( ptcKey, fZero );
 				return true;
 			}
-		case RC_TYPEREGION:
+		case REGC_TYPEREGION:
 			{
 				const CItemBase * pBase = nullptr;
 				const CItem * pItem = GetResourceID().ItemFindFromResource();
@@ -479,14 +479,14 @@ bool CRegion::r_WriteVal( lpctstr ptcKey, CSString & sVal, CTextConsole * pSrc, 
 				else
 					sVal.Clear();
 			} break;
-		case RC_UID:
+		case REGC_UID:
 			// Allow use of UID.x.KEY on the REGION object
 			if ( ptcKey[3] == '.' )
 				return CScriptObj::r_WriteVal( ptcKey, sVal, pSrc );
 
 			sVal.FormatHex( GetResourceID() );
 			break;
-		case RC_UNDERGROUND:
+		case REGC_UNDERGROUND:
 			sVal.FormatVal( IsFlag(REGION_FLAG_UNDERGROUND));
 			break;
 		default:
@@ -521,79 +521,79 @@ bool CRegion::r_LoadVal( CScript & s )
         }
     }
 
-	RC_TYPE index = (RC_TYPE) FindTableSorted( ptcKey, sm_szLoadKeys, ARRAY_COUNT( sm_szLoadKeys )-1 );
+	REGC_TYPE index = (REGC_TYPE) FindTableSorted( ptcKey, sm_szLoadKeys, ARRAY_COUNT( sm_szLoadKeys )-1 );
 	if ( index < 0 )
 		return false;
 
 	switch ( index )
 	{
-		case RC_ANNOUNCE:
+		case REGC_ANNOUNCE:
 			TogRegionFlags( REGION_FLAG_ANNOUNCE, !s.HasArgs() || s.GetArgVal() );
 			break;
-		case RC_ARENA:
+		case REGC_ARENA:
 			TogRegionFlags( REGION_FLAG_ARENA, s.GetArgVal() != 0 );
 			break;
-		case RC_BUILDABLE:
+		case REGC_BUILDABLE:
 			TogRegionFlags( REGION_FLAG_NOBUILDING, !s.GetArgVal() );
 			break;
-		case RC_COLDCHANCE:
+		case REGC_COLDCHANCE:
 			SendSectorsVerb( s.GetKey(), s.GetArgStr(), &g_Serv );
 			break;
-        case RC_DEFNAME: // "DEFNAME" = for the speech system.
+        case REGC_DEFNAME: // "DEFNAME" = for the speech system.
             return SetResourceName( s.GetArgStr());
-		case RC_EVENTS:
+		case REGC_EVENTS:
 			SetModified( REGMOD_EVENTS );
 			return m_Events.r_LoadVal( s, RES_REGIONTYPE );
-		case RC_FLAGS:
+		case REGC_FLAGS:
 			m_dwFlags = ( s.GetArgDWVal() & ~REGION_FLAG_SHIP ) | ( m_dwFlags & REGION_FLAG_SHIP );
 			SetModified( REGMOD_FLAGS );
 			break;
-		case RC_GATE:
+		case REGC_GATE:
 			TogRegionFlags( REGION_ANTIMAGIC_GATE, ! s.GetArgVal());
 			break;
-		case RC_GROUP:
+		case REGC_GROUP:
 			m_sGroup = s.GetArgStr();
 			SetModified( REGMOD_GROUP );
 			break;
-		case RC_GUARDED:
+		case REGC_GUARDED:
 			TogRegionFlags( REGION_FLAG_GUARDED, !s.HasArgs() || s.GetArgVal());
 			break;
-		case RC_MAGIC:
+		case REGC_MAGIC:
 			TogRegionFlags( REGION_ANTIMAGIC_ALL, !s.GetArgVal());
 			break;
-		case RC_MAP:
+		case REGC_MAP:
 			m_pt.m_map = s.GetArgUCVal();
 			break;
-		case RC_MARK:
-		case RC_RECALLIN:
+		case REGC_MARK:
+		case REGC_RECALLIN:
 			TogRegionFlags( REGION_ANTIMAGIC_RECALL_IN, ! s.GetArgVal());
 			break;
-		case RC_NAME:
+		case REGC_NAME:
 			SetName( s.GetArgStr());
 			SetModified( REGMOD_NAME );
 			break;
-		case RC_NODECAY:
+		case REGC_NODECAY:
 			TogRegionFlags( REGION_FLAG_NODECAY, s.GetArgVal() != 0);
 			break;
-		case RC_NOBUILD:
+		case REGC_NOBUILD:
 			TogRegionFlags( REGION_FLAG_NOBUILDING, s.GetArgVal() != 0);
 			break;
-		case RC_NOPVP:
+		case REGC_NOPVP:
 			TogRegionFlags( REGION_FLAG_NO_PVP, s.GetArgVal() != 0);
 			break;
-		case RC_P:
+		case REGC_P:
 			m_pt.Read(s.GetArgStr());
             if (!m_pt.IsValidPoint())
                 return false;
 			break;
-		case RC_RAINCHANCE:
+		case REGC_RAINCHANCE:
 			SendSectorsVerb( s.GetKey(), s.GetArgStr(), &g_Serv );
 			break;
-		case RC_RECALL:
-		case RC_RECALLOUT:
+		case REGC_RECALL:
+		case REGC_RECALLOUT:
 			TogRegionFlags( REGION_ANTIMAGIC_RECALL_OUT, ! s.GetArgVal());
 			break;
-		case RC_RECT:
+		case REGC_RECT:
 			if ( m_iLinkedSectors )
 				return false;
 			{
@@ -601,10 +601,10 @@ bool CRegion::r_LoadVal( CScript & s )
 				rect.Read(s.GetArgStr());
 				return AddRegionRect( rect );
 			}
-		case RC_SAFE:
+		case REGC_SAFE:
 			TogRegionFlags( REGION_FLAG_SAFE, s.GetArgVal() != 0);
 			break;
-		case RC_UNDERGROUND:
+		case REGC_UNDERGROUND:
 			TogRegionFlags( REGION_FLAG_UNDERGROUND, s.GetArgVal() != 0);
 			break;
 		default:
