@@ -47,23 +47,25 @@ jobs:
             sudo update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-12 90 --slave /usr/bin/g++ g++ /usr/bin/g++-12
             echo "Done"
 
-            echo "Adding Jammy (i386 only) for MariaDB client libs..."
-            sudo tee /etc/apt/sources.list.d/jammy-i386.list >/dev/null <<'EOF'
-            deb [arch=i386] http://archive.ubuntu.com/ubuntu jammy universe
-            deb [arch=i386] http://archive.ubuntu.com/ubuntu jammy-updates universe
-            deb [arch=i386] http://security.ubuntu.com/ubuntu jammy-security universe
-            EOF
-            # Low priority so apt only takes from Jammy what Noble can't provide
-            sudo tee /etc/apt/preferences.d/jammy-i386 >/dev/null <<'EOF'
-            Package: *
-            Pin: release n=jammy
-            Pin-Priority: 100
-            EOF
-            sudo apt-get -qq update > /dev/null
-            
-            # Install the modern i386 SSL/zlib dev packages first, so apt doesn't pull Jammy's libssl3
-            sudo apt-get install -yqq --no-install-recommends libssl-dev:i386 zlib1g-dev:i386
-            sudo apt-get install -yqq --no-install-recommends libmariadb3:i386 libmariadb-dev:i386
+            echo "Building MariaDB Connector/C (i386) from source..."
+            sudo apt-get install -yqq --no-install-recommends cmake libssl-dev:i386 zlib1g-dev:i386
+            git clone -q --depth 1 --branch v3.3.21 https://github.com/mariadb-corporation/mariadb-connector-c.git
+            cmake -S mariadb-connector-c -B build-mariadbc -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_FLAGS=-m32 \
+            -DCMAKE_INSTALL_PREFIX=/usr \
+            -DINSTALL_LIBDIR=lib/i386-linux-gnu \
+            -DINSTALL_PLUGINDIR=lib/i386-linux-gnu/mariadb/plugin \
+            -DWITH_SSL=OPENSSL \
+            -DOPENSSL_INCLUDE_DIR=/usr/include \
+            -DOPENSSL_SSL_LIBRARY=/usr/lib/i386-linux-gnu/libssl.so \
+            -DOPENSSL_CRYPTO_LIBRARY=/usr/lib/i386-linux-gnu/libcrypto.so \
+            -DWITH_EXTERNAL_ZLIB=ON \
+            -DZLIB_INCLUDE_DIR=/usr/include \
+            -DZLIB_LIBRARY=/usr/lib/i386-linux-gnu/libz.so \
+            -DWITH_UNIT_TESTS=OFF
+            cmake --build build-mariadbc
+            sudo cmake --install build-mariadbc
 
             echo "List lib directory files where MariaDB is supposed to be installed:"
             ls /usr/lib/i386-linux-gnu/libmaria*
