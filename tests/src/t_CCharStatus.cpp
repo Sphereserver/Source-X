@@ -68,6 +68,12 @@ TEST_CASE("CChar::CanSeeAsDead applies DeadCannotSeeLiving modes")
     CHECK_FALSE(observer.CanSeeAsDead(&npcTarget));
     CHECK_FALSE(observer.CanSeeAsDead(&playerTarget));
 
+    REQUIRE(observer.SetPlayerAccount(account.pAccount));
+    account.pAccount->SetPrivFlags(PRIV_GM);
+    CHECK(observer.CanSeeAsDead(&npcTarget));
+    CHECK(observer.CanSeeAsDead(&playerTarget));
+    account.pAccount->ClearPrivFlags(PRIV_GM);
+
     npcTarget.StatFlag_Set(STATF_DEAD);
     CHECK(observer.CanSeeAsDead(&npcTarget));
 
