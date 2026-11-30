@@ -17,13 +17,10 @@ on:
       - 'master'
       - 'main'
       - 'dev'
-    paths-ignore:
-      - '*.txt'
-      - '*.md'
 
 jobs:
   linux-x86:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-22.04
     permissions:
       contents: read
       actions: read
@@ -55,7 +52,6 @@ jobs:
             wget --quiet --output-document=dep1.deb http://launchpadlibrarian.net/367327733/libssl1.1_1.1.0g-2ubuntu4_i386.deb
             sudo dpkg -r --force-all libssl1.1
             sudo dpkg -i --force-all dep1.deb
-            #sudo apt install --fix-broken ./dep1.deb
             echo "Done"
 
             # Workaround: there are no official packages built for i386 on this OS. Let's install from previous Ubuntu LTS versions repo.
@@ -64,20 +60,11 @@ jobs:
             wget --quiet --output-document=temp1.deb http://launchpadlibrarian.net/355877539/libmariadb3_3.0.3-1build1_i386.deb
             wget --quiet --output-document=temp2.deb http://launchpadlibrarian.net/355877538/libmariadb-dev_3.0.3-1build1_i386.deb
 
-            #echo "Downloading MariaDB i386 manually from Focal repo..."
-            #wget --quiet --output-document=temp1.deb http://launchpadlibrarian.net/448491536/libmariadb3_10.3.18-1_i386.deb
-            # No libmariadb-dev ?
-            #wget --quiet --output-document=temp2.deb http://launchpadlibrarian.net/355877538/libmariadb-dev_3.0.3-1build1_i386.deb
-
             # Third choice: directly download and install packages from Debian repos?
-            #echo "Packages to be installed by libmariadb3:"
-            #dpkg-deb -c temp1.deb
             echo "Installing via dpkg libmariadb3"
             sudo dpkg -i temp1.deb
             echo "Done"
 
-            #echo "Packages to be installed by libmariadb-dev:"
-            #dpkg-deb -c temp2.deb
             echo "Installing via dpkg libmariadb-dev"
             sudo dpkg -i temp2.deb
 
