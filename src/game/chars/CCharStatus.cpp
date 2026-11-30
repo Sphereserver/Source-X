@@ -1007,27 +1007,22 @@ bool CChar::CanDisturb( const CChar *pChar ) const
 bool CChar::CanSeeAsDead( const CChar *pChar) const
 {
 	ADDTOCALLSTACK("CChar::CanSeeAsDead");
-	int iDeadCannotSee = g_Cfg.m_fDeadCannotSeeLiving;
-	if ( iDeadCannotSee && !pChar->IsStatFlag(STATF_DEAD) && !IsPriv(PRIV_GM) )
-	{
-		if ( pChar->m_pPlayer )
-		{
-		    // Dead NPCs should always see their owners (is there such thing as dead NPC?).
-            if (IsNPC() && NPC_PetGetOwner() == pChar) {
-                return true;
-            }
+	const int iDeadCannotSee = g_Cfg.m_fDeadCannotSeeLiving;
+	if ( !pChar || !iDeadCannotSee || pChar->IsStatFlag(STATF_DEAD) || IsPriv(PRIV_GM) )
+		return true;
 
-		    if (iDeadCannotSee == 2) {
-		        return false;
-            }
-		}
-		else
-		{
-			if ( (pChar->NPC_PetGetOwner() != this) && (pChar->m_pNPC->m_Brain != NPCBRAIN_HEALER) )
-				return false;
-		}
+	if ( pChar->m_pPlayer )
+	{
+		// Dead NPCs should always see their owners (is there such thing as dead NPC?).
+		if ( IsNPC() && NPC_PetGetOwner() == pChar )
+			return true;
+		return iDeadCannotSee != 2;
 	}
-	return true;
+
+	if ( !pChar->m_pNPC )
+		return true;
+
+	return pChar->NPC_PetGetOwner() == this || pChar->m_pNPC->m_Brain == NPCBRAIN_HEALER;
 }
 
 bool CChar::CanSeeInContainer( const CItemContainer *pContItem ) const
