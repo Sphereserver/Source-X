@@ -44,6 +44,10 @@ void CChatChannel::WhoIs(lpctstr pszBy, lpctstr pszMember)
 {
     ADDTOCALLSTACK("CChatChannel::WhoIs");
     CChatChanMember * pBy = FindMember(pszBy);
+    if (!pBy) {
+        return;
+    }
+
     CChatChanMember * pMember = FindMember(pszMember);
     CChar * pChar = pMember? pMember->GetClientActive()->GetChar() : nullptr;
     if (!pMember||!pChar)
@@ -401,24 +405,25 @@ void CChatChannel::Broadcast(CHATMSG_TYPE iType, lpctstr pszName, lpctstr pszTex
 {
     ADDTOCALLSTACK("CChatChannel::Broadcast");
     CSString sName;
-    CChatChanMember *pSendingMember = FindMember(pszName);
+    // pszName is nullptr for messages without a sender (e.g. ToggleDefaultVoice): don't look it up, strcmp can't take it
+    CChatChanMember *pSendingMember = (pszName != nullptr) ? FindMember(pszName) : nullptr;
 
-    if (iType >= CHATMSG_PlayerTalk && iType <= CHATMSG_PlayerPrivate) // Only chat, emote, and privates get a color status number
+    if (pSendingMember && iType >= CHATMSG_PlayerTalk && iType <= CHATMSG_PlayerPrivate) // Only chat, emote, and privates get a color status number
         g_Serv.m_Chats.FormatName(sName, pSendingMember, fOverride);
-    else
+    else if (pszName != nullptr)
         sName = pszName;
 
     for (size_t i = 0; i < m_Members.size(); i++)
     {
         // Check to see if the recipient is ignoring messages from the sender
         // Just pass over it if it's a regular talk message
-        if (!m_Members[i]->IsIgnoring(pszName))
+        if ((pszName == nullptr) || !m_Members[i]->IsIgnoring(pszName))
         {
             m_Members[i]->SendChatMsg(iType, sName, pszText, lang );
         }
 
             // If it's a private message, then tell the sender the recipient is ignoring them
-        else if (iType == CHATMSG_PlayerPrivate)
+        else if (pSendingMember && iType == CHATMSG_PlayerPrivate)
         {
             pSendingMember->SendChatMsg(CHATMSG_PlayerIsIgnoring, m_Members[i]->GetChatName());
         }

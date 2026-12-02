@@ -1016,11 +1016,12 @@ size_t Str_CopyLimitNull(lptstr_restrict pDst, lpctstr_restrict pSrc, size_t uiM
     // Reserve one byte for the string terminator
     const size_t uiCopyMax = uiMaxSize - 1;
 
-    // Find the terminator within the first copyMax bytes (fast memchr)
-    const void* nul = memchr(pSrc, '\0', uiCopyMax);
-    const size_t len = nul
-                          ? (static_cast<const char*>(nul) - pSrc)  // length up to the terminator
-                          : uiCopyMax;                                // no terminator found within limit
+    // Find the terminator within the first copyMax bytes.
+    // Not memchr: its bound is the size of the destination, which can be bigger than the source
+    //  object (GCC -Wstringop-overread when the call is inlined with a short source).
+    size_t len = 0;
+    while ((len < uiCopyMax) && (pSrc[len] != '\0'))
+        ++len;
 
     // Copy the determined length and append terminator
     memcpy(pDst, pSrc, len);
@@ -1367,7 +1368,7 @@ void Str_MakeUnQuoted(tchar* pStr) noexcept
 
     tchar* endPtr = src + std::strlen(src);
 
-    // If quoted, locate servClosing quote and adjust endPtr
+    // If quoted, locate closing quote and adjust endPtr
     if (fQuoted)
     {
         tchar* p = endPtr;
@@ -1804,7 +1805,7 @@ MATCH_TYPE Str_Match(const tchar * pPattern, const tchar * pText) noexcept
                     fInvert = true;
                     ++pPattern;
                 }
-                // if servClosing bracket here or at range start then we have a
+                // if closing bracket here or at range start then we have a
                 // malformed pattern
                 if (*pPattern == ']')
                     return MATCH_PATTERN;

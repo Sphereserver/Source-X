@@ -118,7 +118,7 @@ bool CChar::Spell_Teleport( CPointMap ptNew, bool fTakePets, bool fCheckAntiMagi
 
     if (!IsPriv(PRIV_GM))
     {
-        if ( g_Cfg.m_iMountHeight )
+        if ( IsMountHeightRestricted() )
         {
             if ( !IsVerticalSpace(ptNew, false) )
             {
@@ -354,7 +354,7 @@ CChar * CChar::Spell_Summon_Place( CChar * pChar, CPointMap ptTarg, int64 iDurat
 	pChar->MoveToChar(ptTarg);
 
     // Check, if summon died after placing (like summoned on damaging area or trap).
-    if (pChar->Stat_GetVal(STAT_STR) <= 0)
+    if (pChar->IsDeleted() || (pChar->Stat_GetVal(STAT_STR) <= 0))
     {
         return nullptr;
     }
@@ -527,7 +527,9 @@ bool CChar::Spell_Resurrection(CItemCorpse * pCorpse, CChar * pCharSrc, bool fNo
     if (IsClientActive())
     {
         CClient *pClient = GetClientActive();
-        pClient->addSeason(GetTopSector()->GetSeason());
+        if (pClient) {
+          pClient->addSeason(GetTopSector()->GetSeason());
+        }
     }
 	return true;
 }
@@ -2712,7 +2714,7 @@ CChar * CChar::Spell_Summon_Try(SPELL_TYPE spell, CPointMap ptTarg, CREID_TYPE u
 			}
 		}
 
-		if (g_Cfg.m_iMountHeight && !pChar->IsVerticalSpace(GetTopPoint(), false))
+		if (pChar->IsMountHeightRestricted() && !pChar->IsVerticalSpace(GetTopPoint(), false))
 		{
 			SysMessageDefault(DEFMSG_MSG_SUMMON_CEILING);
 			pChar->Delete();
@@ -2838,7 +2840,7 @@ bool CChar::Spell_TargCheck()
 		SPELL_TYPE spell = m_atMagery.m_iSpell;
 		if (spell == SPELL_Teleport && !IsPriv(PRIV_GM))
 		{
-			if (g_Cfg.m_iMountHeight)
+			if (IsMountHeightRestricted())
 			{
 				if (!IsVerticalSpace(m_Act_p, false))
 				{
@@ -3281,7 +3283,12 @@ bool CChar::Spell_CastDone()
 			        return false;
 			    }
 
-			    Spell_Summon_Place(pSummon, pCorpse->GetTopPoint());
+			    if (!Spell_Summon_Place(pSummon, pCorpse->GetTopPoint()))
+			    {
+			        // It died on placement (damaging field, trap...): don't raise the corpse with it.
+					SysMessageDefault(DEFMSG_SPELL_ANIMDEAD_FAIL);
+			        return false;
+			    }
                 if (!pSummon->RaiseCorpse(pCorpse))
 				{
 					SysMessageDefault(DEFMSG_SPELL_ANIMDEAD_FAIL);
@@ -3323,7 +3330,9 @@ bool CChar::Spell_CastDone()
 					if (!g_Rand.GetVal(2 + iGet))
 						break;
 					CItem *pItem = CItem::CreateScript(sm_Item_Bone[i], this);
-					pItem->MoveToCheck(m_Act_p, this);
+				    if (pItem) {
+					  pItem->MoveToCheck(m_Act_p, this);
+				    }
 					++ iGet;
 				}
 				if (!iGet)
@@ -3770,7 +3779,7 @@ bool CChar::OnSpellEffect( SPELL_TYPE spell, CChar * pCharSrc, int iSkillLevel, 
     pScriptArgs->Init((int)spell, iSkillLevel, 0, pSourceItem);
     pScriptArgs->m_VarsLocal.SetNum("DamageType", 0);
     pScriptArgs->m_VarsLocal.SetNum("CreateObject1", pSpellDef->m_idEffect);
-    pScriptArgs->m_VarsLocal.SetNum("Explode", fExplode);
+    pScriptArgs->m_VarsLocal.SetNum("EffectExplode", fExplode);
     pScriptArgs->m_VarsLocal.SetNum("Sound", iSound);
     pScriptArgs->m_VarsLocal.SetNum("Effect", iEffect);
     pScriptArgs->m_VarsLocal.SetNum("Resist", uiResist);
