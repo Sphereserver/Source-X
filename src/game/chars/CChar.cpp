@@ -4531,7 +4531,7 @@ bool CChar::r_Verb( CScript &s, CTextConsole * pSrc ) // Execute command from sc
 		case CHV_CONSUME:
 			{
 				CResourceQtyArray Resources;
-				Resources.Load( s.GetArgStr() );
+				Resources.Load( s.GetArgStr(), RES_ITEMDEF );	// a bare ID is an item, like in RESTEST
 				ResourceConsume( &Resources, 1, false );
 			}
 			break;

@@ -3643,7 +3643,7 @@ bool CItem::r_Verb( CScript & s, CTextConsole * pSrc ) // Execute command from s
 				{
 					CContainer * pCont = dynamic_cast<CContainer*>(this);
 					CResourceQtyArray Resources;
-					Resources.Load( s.GetArgStr() );
+					Resources.Load( s.GetArgStr(), RES_ITEMDEF );	// a bare ID is an item, like in RESTEST
 					pCont->ResourceConsume( &Resources, 1, false );
 				}
 			}
