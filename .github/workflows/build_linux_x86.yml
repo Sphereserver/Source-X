@@ -17,9 +17,6 @@ on:
       - 'master'
       - 'main'
       - 'dev'
-    paths-ignore:
-      - '*.txt'
-      - '*.md'
 
 jobs:
   linux-x86:
@@ -50,36 +47,25 @@ jobs:
             sudo update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-12 90 --slave /usr/bin/g++ g++ /usr/bin/g++-12
             echo "Done"
 
-            # MariaDB dependencies
-            echo "Installing libssl1.1 manually from Bionic repo..."
-            wget --quiet --output-document=dep1.deb http://launchpadlibrarian.net/367327733/libssl1.1_1.1.0g-2ubuntu4_i386.deb
-            sudo dpkg -r --force-all libssl1.1
-            sudo dpkg -i --force-all dep1.deb
-            #sudo apt install --fix-broken ./dep1.deb
-            echo "Done"
-
-            # Workaround: there are no official packages built for i386 on this OS. Let's install from previous Ubuntu LTS versions repo.
-
-            echo "Downloading MariaDB i386 manually from Bionic repo..."
-            wget --quiet --output-document=temp1.deb http://launchpadlibrarian.net/355877539/libmariadb3_3.0.3-1build1_i386.deb
-            wget --quiet --output-document=temp2.deb http://launchpadlibrarian.net/355877538/libmariadb-dev_3.0.3-1build1_i386.deb
-
-            #echo "Downloading MariaDB i386 manually from Focal repo..."
-            #wget --quiet --output-document=temp1.deb http://launchpadlibrarian.net/448491536/libmariadb3_10.3.18-1_i386.deb
-            # No libmariadb-dev ?
-            #wget --quiet --output-document=temp2.deb http://launchpadlibrarian.net/355877538/libmariadb-dev_3.0.3-1build1_i386.deb
-
-            # Third choice: directly download and install packages from Debian repos?
-            #echo "Packages to be installed by libmariadb3:"
-            #dpkg-deb -c temp1.deb
-            echo "Installing via dpkg libmariadb3"
-            sudo dpkg -i temp1.deb
-            echo "Done"
-
-            #echo "Packages to be installed by libmariadb-dev:"
-            #dpkg-deb -c temp2.deb
-            echo "Installing via dpkg libmariadb-dev"
-            sudo dpkg -i temp2.deb
+            echo "Building MariaDB Connector/C (i386) from source..."
+            sudo apt-get install -yqq --no-install-recommends cmake libssl-dev:i386 zlib1g-dev:i386
+            git clone -q --depth 1 --branch v3.3.21 https://github.com/mariadb-corporation/mariadb-connector-c.git
+            cmake -S mariadb-connector-c -B build-mariadbc -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_FLAGS=-m32 \
+            -DCMAKE_INSTALL_PREFIX=/usr \
+            -DINSTALL_LIBDIR=lib/i386-linux-gnu \
+            -DINSTALL_PLUGINDIR=lib/i386-linux-gnu/mariadb/plugin \
+            -DWITH_SSL=OPENSSL \
+            -DOPENSSL_INCLUDE_DIR=/usr/include \
+            -DOPENSSL_SSL_LIBRARY=/usr/lib/i386-linux-gnu/libssl.so \
+            -DOPENSSL_CRYPTO_LIBRARY=/usr/lib/i386-linux-gnu/libcrypto.so \
+            -DWITH_EXTERNAL_ZLIB=ON \
+            -DZLIB_INCLUDE_DIR=/usr/include \
+            -DZLIB_LIBRARY=/usr/lib/i386-linux-gnu/libz.so \
+            -DWITH_UNIT_TESTS=OFF
+            cmake --build build-mariadbc
+            sudo cmake --install build-mariadbc
 
             echo "List lib directory files where MariaDB is supposed to be installed:"
             ls /usr/lib/i386-linux-gnu/libmaria*
