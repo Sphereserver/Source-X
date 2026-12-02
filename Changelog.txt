@@ -4289,4 +4289,4 @@ When setting a property like MORE to the a spell or skill defname, trying to rea
 02-12-2026, DavideRei
 - Fixed: RESTEST didn't accept an item given by number (RESTEST 1 01034, or a def holding a hex ID): it failed with "Bad resource list id" and returned 0, while RESCOUNT reads a number as an item ID. A bare ID in RESTEST is now an item (#1430).
     The same for the other resource lists that only take items: CONSUME (chars), CONTCONSUME (containers), RESOURCES of ITEMDEF and CHARDEF, RESOURCES of SPELL (reagents). The lists that mix different types (SKILLMAKE, SKILLTEST, DESIRES, AVERSIONS, RANDGROUP RESOURCES...) are unchanged: there a bare ID is still refused.
-    
+- Fixed: GCC ODR warnings (-Wodr): enums RC_TYPE, SC_TYPE and WC_TYPE were defined with different contents in more files. Renamed the ones in CRegion.cpp (REGC_TYPE, values REGC_*), CSector.cpp (SECC_TYPE, values SECC_*) and CWorld.cpp (WLDC_TYPE, values WLDC_*).    
