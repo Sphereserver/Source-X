@@ -151,6 +151,7 @@ void Packet::clear(void)
 	}
 
 	m_bufferSize = 0;
+	m_bufferCapacity = 0;
 	m_position = 0;
 }
 
@@ -177,14 +178,21 @@ void Packet::resize(uint newsize)
 	ASSERT(newsize > 0);
 	if ( newsize > m_bufferSize )		// increase buffer, copying the contents
 	{
-		byte* buffer = new byte[newsize];
-		if (m_buffer != nullptr)
+		if ( newsize > m_bufferCapacity )
 		{
-			memcpy(buffer, m_buffer, m_bufferSize);
-			delete[] m_buffer;
-		}
+			// Reallocate at least doubling the allocation: growing it only by the bytes needed (a few at a time when writing)
+			//  copied the whole packet for every few bytes written (O(n^2)). The first allocation is exact.
+			const uint uiCapacity = maximum(newsize, m_bufferCapacity * 2);
+			byte* buffer = new byte[uiCapacity];
+			if (m_buffer != nullptr)
+			{
+				memcpy(buffer, m_buffer, m_bufferSize);
+				delete[] m_buffer;
+			}
 
-		m_buffer = buffer;
+			m_buffer = buffer;
+			m_bufferCapacity = uiCapacity;
+		}
 		m_bufferSize = newsize;
 		m_length = m_bufferSize;
 	}
@@ -281,6 +289,23 @@ void Packet::writeData(const byte* buffer, uint size)
 	ASSERT((m_position + (sizeof(byte) * size)) <= m_bufferSize);
 	memcpy(&m_buffer[m_position], buffer, sizeof(byte) * size);
 	m_position += size;
+}
+
+void Packet::appendData(const byte* buffer, uint size)
+{
+	if (size == 0)
+		return;
+
+	const uint uiPosition = m_position;
+	const uint uiLength = m_length;
+	seek(uiLength);
+	writeData(buffer, size);
+
+	// writeData may grow the buffer by more than the size requested (PACKET_BUFFERGROWTH), and the length then covers
+	//  the whole buffer, including those unwritten bytes. Set the exact length, otherwise the unwritten bytes would be read
+	//  as received data and the next append would be placed after them.
+	resize(uiLength + size);
+	seek(uiPosition);
 }
 
 void Packet::writeInt16(const word value)
