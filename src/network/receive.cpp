@@ -1977,27 +1977,21 @@ bool PacketSystemInfo::onReceive(CNetState* net)
 {
 	ADDTOCALLSTACK("PacketSystemInfo::onReceive");
 
-    // Payload size after the command byte (the packet is a fixed 149 bytes long).
-    constexpr uint kPayloadLen = 148;
-    // "CUOWEB" + version byte + 4 bytes timestamp.
-    constexpr uint kHeaderLen = 6 + 1 + 4;
-    // A single field can't be longer than what is left in the packet.
-    constexpr uint kMaxFieldLen = kPayloadLen - kHeaderLen;
-
-    // Not using web identity.
+    // Not using web identity, skip the whole packet.
     if (!g_Cfg.m_sWebIdentity.IsValid())
     {
-        skip(kPayloadLen);
+        skip(148);
         return true;
     }
 
-    char magic[7];
-    readStringASCII(magic, 6, false);
+    // Read packet headers (CUOWEB and version are defined by Classic UO, see https://github.com/ClassicUO/packets)
+    char clientType[7];
+    readStringASCII(clientType, 6, false);
     const byte version = readByte();
-    if (memcmp(magic, "CUOWEB", 6) != 0 || version != 1)
+    if (memcmp(clientType, "CUOWEB", 6) != 0 || version != 1)
     {
-        // Not a web identity packet.
-        skip(kPayloadLen - 7);
+        // Not a Web Identity packet, skip the rest of the data.
+        skip(141);
         return true;
     }
     // Timestamp.
@@ -2005,14 +1999,18 @@ bool PacketSystemInfo::onReceive(CNetState* net)
 
     CClient* const client = net->getClient();
     ASSERT(client);
+
     CClient::CWebIdentity& identity = client->m_webIdentity;
     // Never keep stale data if this packet is received more than once.
     identity.m_fReceived = false;
 
+    // Remaining size of the packet, a single field can't be longer than this.
+    constexpr uint fieldMaxSize = 137;
+
     // Reads the next null-terminated field, never consuming more than what is left of the packet.
     // readStringNullASCII returns the index of the terminator (not the bytes consumed) and needs maxlength + 1 bytes of buffer.
-    uint uiRemaining = kMaxFieldLen;
-    char field[kMaxFieldLen + 1];
+    uint uiRemaining = fieldMaxSize;
+    char field[fieldMaxSize + 1];
     const auto readField = [this, &uiRemaining, &field]() -> const char*
     {
         const uint uiLen = readStringNullASCII(field, uiRemaining);
@@ -2026,11 +2024,11 @@ bool PacketSystemInfo::onReceive(CNetState* net)
     {
         const char* pszReceived = readField();
         const char* pszSecret = g_Cfg.m_sWebIdentity.GetBuffer();
-        const size_t uiSecretLen = (size_t)g_Cfg.m_sWebIdentity.GetLength();
+        const size_t uiSecretLen = static_cast<size_t>(g_Cfg.m_sWebIdentity.GetLength());
         const size_t uiRecvLen = strlen(pszReceived);
         uint diff = (uiSecretLen != uiRecvLen);
         for (size_t j = 0; j < uiSecretLen; ++j) {
-            diff |= (uint)(byte)pszSecret[j] ^ (uint)(byte)(j < uiRecvLen ? pszReceived[j] : 0);
+            diff |= static_cast<uint>(static_cast<byte>(pszSecret[j])) ^ static_cast<uint>(static_cast<byte>(j < uiRecvLen ? pszReceived[j] : 0));
         }
 
         if (diff != 0) {
