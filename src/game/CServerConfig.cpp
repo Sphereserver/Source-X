@@ -5038,6 +5038,10 @@ bool CServerConfig::Load( bool fResync )
 	// ARGS:
 	//  fResync = just look for changes.
 
+	// Script files already indexed before this (re)load. On resync, files after these are new:
+	//  [RESOURCES] or the script dir listed them only now, so they were never loaded.
+	const size_t uiOldResourceFiles = m_ResourceFiles.size();
+
 	if ( ! fResync )
 	{
 		g_Install.FindInstall();
@@ -5140,8 +5144,17 @@ bool CServerConfig::Load( bool fResync )
             //  Also, is it worth it by a performance cost? It looks like the greatest part of the cpu time is consumed in unique_ptr moving.
             LoadResources( pResFile, true /*false*/ );
         }
+        else if ( j >= uiOldResourceFiles )
+        {
+            // A file added by this resync: load it whole, like at startup.
+            // ReSync() would skip it: opening it in AddResourceFile already stored its size and date,
+            //  so it doesn't look like a first check or a changed file.
+            LoadResources( pResFile, true );
+        }
         else
+        {
 			pResFile->ReSync();
+        }
 
 		g_Serv.PrintPercent( (size_t)(j + 1), count);
 	}
