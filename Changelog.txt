@@ -4303,3 +4303,11 @@ When setting a property like MORE to the a spell or skill defname, trying to rea
 
 07-12-2026, Vasilas, Mulambo
 - Changed: World save files are written through a 1 MiB stdio buffer. This change speeds up the world save 3-5x times on Linux and 15-20x on Windows.
+
+07-12-2026, Mulambo
+- Fixed: issue when web client sent a web identity packet and Sphere didn't let him log in
+- Added: Classic UO Web Identity packet validation support (#1357): 2 new sphere.ini settings: `WebIdentity` and `WebIdentityForce`:
+  - If you add `WebIdentity` value from your Classic UO Web Management, received WebIdentity will be checked and validated
+  - If you add `WebIdentity` and set `WebIdentityForce` to 1, it will prohibit any client without web identity to log in
+  - If you don't add `WebIdentity`, behavior will stay as it was
+  
