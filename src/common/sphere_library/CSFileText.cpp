@@ -14,9 +14,6 @@ CSFileText::CSFileText()
 {
     _pStream = nullptr;
     _fFlushEachWrite = true;
-#ifdef _WIN32
-    _fNoBuffer = false;
-#endif
     _fBinaryMode = false;
 }
 
@@ -152,14 +149,11 @@ void CSFileText::_SetBufferedWrite(size_t uiBufferSize)
     if ( !_IsFileOpen() || !_IsWriteMode() )
         return;
 
-#ifndef _WIN32
     // setvbuf has to be called before any other operation on the stream.
     // Without it every line written triggers its own write() syscall: a world save is made of hundreds of thousands of lines.
     if ( setvbuf(_pStream, nullptr, _IOFBF, uiBufferSize) == 0 )
         _fFlushEachWrite = false;
-#else
-    (void)uiBufferSize; // Windows keeps its current behaviour (unbuffered stream, see _Write).
-#endif
+
 }
 void CSFileText::SetBufferedWrite(size_t uiBufferSize)
 {
@@ -277,18 +271,10 @@ bool CSFileText::_Write( const void * pData, int iLen )
     if ( !_IsFileOpen() )
         return false;
 
-#ifdef _WIN32 // Windows flushing, the only safe mode to cancel it ;)
-    if ( !_fNoBuffer )
-    {
-        setvbuf(_pStream, nullptr, _IONBF, 0);
-        _fNoBuffer = true;
-    }
-#endif
     size_t uiStatus = fwrite( pData, iLen, 1, _pStream );
-#ifndef _WIN32	// However, in unix, it works
     if ( _fFlushEachWrite )
         fflush( _pStream );
-#endif
+
     return ( uiStatus == 1 );
 }
 

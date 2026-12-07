@@ -4300,6 +4300,5 @@ When setting a property like MORE to the a spell or skill defname, trying to rea
 - Fixed: STATF_INDOORS was set only when walking on a tile with the roof flag (e.g. standing on a roof), not when covered (#1036). It's now set when anything is over the head of the char: a roof, an upper floor, a blocking static or the terrain (a char under the ground), as on 0.56d. Standing on a roof doesn't set it anymore. Tiles with the hover flag don't count.
 - Fixed: @RegPeriodic and @CliPeriodic region triggers weren't fired for chars on a ship: their area is the ship region, which has no events. They're now fired on the region under the ship (sea ambient sounds and so on).
 
-07-12-2026, Vasilas
-- Changed: (Linux) World save files are written through a 1 MiB stdio buffer
-    this change speeds up the world save 4-5x times
+07-12-2026, Vasilas, Mulambo
+- Changed: World save files are written through a 1 MiB stdio buffer. This change speeds up the world save 3-5x times on Linux and 15-20x on Windows.
