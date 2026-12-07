@@ -4292,4 +4292,14 @@ When setting a property like MORE to the a spell or skill defname, trying to rea
     The same for the other resource lists that only take items: CONSUME (chars), CONTCONSUME (containers), RESOURCES of ITEMDEF and CHARDEF, RESOURCES of SPELL (reagents). The lists that mix different types (SKILLMAKE, SKILLTEST, DESIRES, AVERSIONS, RANDGROUP RESOURCES...) are unchanged: there a bare ID is still refused.
 - Fixed: GCC ODR warnings (-Wodr): enums RC_TYPE, SC_TYPE and WC_TYPE were defined with different contents in more files. Renamed the ones in CRegion.cpp (REGC_TYPE, values REGC_*), CSector.cpp (SECC_TYPE, values SECC_*) and CWorld.cpp (WLDC_TYPE, values WLDC_*).    
 - Fixed: chars whose animation has no "die forward" action (DIE2: custom anims marked with AFLAG_CUST_ANI_NO_DIE2 / AFLAG_CUST_MON_NO_DIE2, Shadow Lord) could die or fall asleep forward, and the client couldn't draw their corpse (it disappeared).
+
+07-12-2026, nightNR
+- Fixed: RESYNC didn't load the script files added since the last load: a file or folder added to [RESOURCES] in spheretables.scp, or a new file in the main scripts folder, was indexed but not read, so its definitions were missing until a restart. They are now loaded like at startup. A new file in a folder already listed in [RESOURCES] is still found only when spheretables.scp changed too, because only then the folders are read again.
+
+07-12-2026, DavideRei
+- Fixed: STATF_INDOORS was set only when walking on a tile with the roof flag (e.g. standing on a roof), not when covered (#1036). It's now set when anything is over the head of the char: a roof, an upper floor, a blocking static or the terrain (a char under the ground), as on 0.56d. Standing on a roof doesn't set it anymore. Tiles with the hover flag don't count.
+- Fixed: @RegPeriodic and @CliPeriodic region triggers weren't fired for chars on a ship: their area is the ship region, which has no events. They're now fired on the region under the ship (sea ambient sounds and so on).
 - Fixed: dropping a stackable item on the same item inside a container didn't check the weight limit of that container (and of the containers holding it).
+
+07-12-2026, Vasilas, Mulambo
+- Changed: World save files are written through a 1 MiB stdio buffer. This change speeds up the world save 3-5x times on Linux and 15-20x on Windows.
