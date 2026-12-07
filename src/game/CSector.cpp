@@ -46,28 +46,28 @@ void CSector::Init(int index, uchar map, short x, short y)
 	SetDefaultWeatherChance();
 }
 
-enum SC_TYPE
+enum SECC_TYPE
 {
-    SC_CANSLEEP,
-	SC_CLIENTS,
-	SC_COLDCHANCE,
-	SC_COMPLEXITY,
-	SC_FLAGS,
-	SC_ISDARK,
-	SC_ISNIGHTTIME,
-    SC_ISSLEEPING,
-    SC_ITEMCOUNT,
-	SC_LIGHT,
-	SC_LOCALTIME,
-	SC_LOCALTOD,
-	SC_NUMBER,
-	SC_RAINCHANCE,
-	SC_SEASON,
-	SC_WEATHER,
-	SC_QTY
+    SECC_CANSLEEP,
+	SECC_CLIENTS,
+	SECC_COLDCHANCE,
+	SECC_COMPLEXITY,
+	SECC_FLAGS,
+	SECC_ISDARK,
+	SECC_ISNIGHTTIME,
+    SECC_ISSLEEPING,
+    SECC_ITEMCOUNT,
+	SECC_LIGHT,
+	SECC_LOCALTIME,
+	SECC_LOCALTOD,
+	SECC_NUMBER,
+	SECC_RAINCHANCE,
+	SECC_SEASON,
+	SECC_WEATHER,
+	SECC_QTY
 };
 
-lpctstr const CSector::sm_szLoadKeys[SC_QTY+1] =
+lpctstr const CSector::sm_szLoadKeys[SECC_QTY+1] =
 {
     "CANSLEEP",
 	"CLIENTS",
@@ -103,23 +103,23 @@ bool CSector::r_WriteVal( lpctstr ptcKey, CSString & sVal, CTextConsole * pSrc, 
 		{ nullptr, INT32_MAX }
 	};
 
-    SC_TYPE key = (SC_TYPE)FindTableHeadSorted(ptcKey, sm_szLoadKeys, ARRAY_COUNT(sm_szLoadKeys) - 1);
+    SECC_TYPE key = (SECC_TYPE)FindTableHeadSorted(ptcKey, sm_szLoadKeys, ARRAY_COUNT(sm_szLoadKeys) - 1);
 	switch ( key )
 	{
-        case SC_CANSLEEP:
+        case SECC_CANSLEEP:
             {
                 ptcKey += 8;
                 const bool fCheckAdjacents = Exp_GetVal(ptcKey);
                 sVal.FormatBVal(_CanSleep(fCheckAdjacents));
                 return true;
             }
-		case SC_CLIENTS:
+		case SECC_CLIENTS:
 			sVal.FormatVal(m_Chars_Active.GetClientsNumber());
 			return true;
-		case SC_COLDCHANCE:
+		case SECC_COLDCHANCE:
 			sVal.FormatVal( GetColdChance());
 			return true;
-		case SC_COMPLEXITY:
+		case SECC_COMPLEXITY:
 			if ( ptcKey[10] == '.' )
 			{
 				ptcKey += 11;
@@ -128,43 +128,43 @@ bool CSector::r_WriteVal( lpctstr ptcKey, CSString & sVal, CTextConsole * pSrc, 
 			}
 			sVal.FormatSTVal( GetCharComplexity() );
 			return true;
-		case SC_FLAGS:
+		case SECC_FLAGS:
 			sVal.FormatHex(m_dwFlags);
 			return true;
-		case SC_LIGHT:
+		case SECC_LIGHT:
 			sVal.FormatVal(GetLight());
 			return true;
-		case SC_LOCALTIME:
+		case SECC_LOCALTIME:
 			sVal = GetLocalGameTime();
 			return true;
-		case SC_LOCALTOD:
+		case SECC_LOCALTOD:
 			sVal.FormatVal( GetLocalTime());
 			return true;
-		case SC_NUMBER:
+		case SECC_NUMBER:
 			sVal.FormatVal(m_index);
 			return true;
-		case SC_ISDARK:
+		case SECC_ISDARK:
 			sVal.FormatVal( IsDark() );
 			return true;
-		case SC_ISNIGHTTIME:
+		case SECC_ISNIGHTTIME:
 			{
 				const int iMinutes = GetLocalTime();
 				sVal = ( iMinutes < 7*60 || iMinutes > (9+12)*60 ) ? "1" : "0";
 			}
 			return true;
-        case SC_ISSLEEPING:
+        case SECC_ISSLEEPING:
             sVal.FormatVal(_IsSleeping());
             return true;
-		case SC_RAINCHANCE:
+		case SECC_RAINCHANCE:
 			sVal.FormatVal( GetRainChance());
 			return true;
-		case SC_ITEMCOUNT:
+		case SECC_ITEMCOUNT:
 			sVal.FormatSTVal(GetItemComplexity());
 			return true;
-		case SC_SEASON:
+		case SECC_SEASON:
 			sVal.FormatVal((int)GetSeason());
 			return true;
-		case SC_WEATHER:
+		case SECC_WEATHER:
 			sVal.FormatVal((int)GetWeather());
 			return true;
         default:
@@ -303,25 +303,25 @@ bool CSector::r_LoadVal( CScript &s )
 	EXC_TRY("LoadVal");
 	switch ( FindTableSorted( s.GetKey(), sm_szLoadKeys, ARRAY_COUNT( sm_szLoadKeys )-1 ))
 	{
-		case SC_COLDCHANCE:
+		case SECC_COLDCHANCE:
 			SetWeatherChance( false, s.HasArgs() ? s.GetArgVal() : -1 );
 			return true;
-		case SC_FLAGS:
+		case SECC_FLAGS:
             m_dwFlags = s.GetArgDWVal();
 			return true;
-		case SC_LIGHT:
+		case SECC_LIGHT:
 			if ( g_Cfg.m_fAllowLightOverride )
 				SetLight( s.HasArgs() ? s.GetArgVal() : -1 );
 			else
 				g_Log.EventWarn("AllowLightOverride flag is disabled in sphere.ini, so sector's LIGHT property wasn't set\n");
 			return true;
-		case SC_RAINCHANCE:
+		case SECC_RAINCHANCE:
 			SetWeatherChance( true, s.HasArgs() ? s.GetArgVal() : -1 );
 			return true;
-		case SC_SEASON:
+		case SECC_SEASON:
 			SetSeason(s.HasArgs() ? SEASON_TYPE(s.GetArgVal()) : SEASON_Summer);
 			return (true);
-		case SC_WEATHER:
+		case SECC_WEATHER:
 			SetWeather(s.HasArgs() ? WEATHER_TYPE(s.GetArgVal()) : WEATHER_DRY);
 			return true;
 	}
@@ -712,14 +712,13 @@ byte CSector::GetLightCalc( bool fQuickSet ) const
 	byte uiTargLight = (byte)std::min((int)UINT8_MAX, (fNight) ? g_Cfg.m_iLightNight : g_Cfg.m_iLightDay);	// Target light level.
 
 	// Check for clouds...if it is cloudy, then we don't even need to check for the effects of the moons...
-	if ( GetWeather())
-	{
-		// Clouds of some sort...
-		if (fNight)
-			uiTargLight += byte( g_Rand.Get16ValFast( 2 ) + 1 );	// 1-2 light levels darker if cloudy at night
-		else
-			uiTargLight += byte( g_Rand.Get16ValFast( 4 ) + 1 );	// 1-4 light levels darker if cloudy during the day.
-	}
+	// WEATHER_DRY and WEATHER_DEFAULT aren't 0 (WEATHER_RAIN is): check the cloudy types one by one.
+	// A fixed amount, not a random one: the light is recalculated on every tick and it would flicker.
+	const WEATHER_TYPE weather = GetWeather();
+	if ( (weather == WEATHER_RAIN) || (weather == WEATHER_STORM) || (weather == WEATHER_SNOW) )
+		uiTargLight += (fNight ? 2 : 4);	// rain, storm or snow: 2 light levels darker at night, 4 during the day
+	else if ( weather == WEATHER_CLOUDY )
+		uiTargLight += (fNight ? 1 : 2);	// just cloudy: 1 light level darker at night, 2 during the day
 
 	if ( fNight )
 	{
@@ -888,11 +887,20 @@ void CSector::SetWeather( WEATHER_TYPE w )
 
 	m_Env.m_Weather = w;
 
+	// The clouds change the light level too
+	const byte bLightPrv = m_Env.m_Light;
+	m_Env.m_Light = GetLightCalc( false );
+	const bool fLightChange = (m_Env.m_Light != bLightPrv);
+
 	for (CSObjContRec* pObjRec : m_Chars_Active)
 	{
 		CChar* pChar = static_cast<CChar*>(pObjRec);
 		if ( pChar->IsClientActive())
+		{
 			pChar->GetClientActive()->addWeather( w );
+			if ( fLightChange && !pChar->IsStatFlag( STATF_DEAD | STATF_NIGHTSIGHT ))
+				pChar->GetClientActive()->addLight();
+		}
 
 		if ( IsTrigUsed(TRIGGER_ENVIRONCHANGE) )
             pChar->OnTrigger( CTRIG_EnvironChange, CScriptParserBufs::GetCScriptTriggerArgsPtr(), pChar );
@@ -1046,6 +1054,16 @@ bool CSector::MoveCharToSector( CChar * pChar )
 		}
 	}
 
+    // Send new weather and light for this sector
+    CClient *pClient = pChar->GetClientActive();
+    if (pClient != nullptr)
+    {
+        pClient->addLight();
+        // Provide the weather as an arg as we are not in the new location yet.
+        pClient->addWeather(GetWeather());
+        pClient->addSeason(GetSeason());
+    }
+    
 	// Remove from previous spot.
 	m_Chars_Active.AddCharActive(pChar);
 
@@ -1269,6 +1287,12 @@ bool CSector::_OnTick()
 		{
 			fWeatherChange = true;
 			fEnvironChange = true;
+
+			// The light was calculated above with the previous weather
+			const byte bLightWeatherPrv = m_Env.m_Light;
+			m_Env.m_Light = GetLightCalc( false );
+			if ( m_Env.m_Light != bLightWeatherPrv )
+				fLightChange = true;
 		}
 	}
 
@@ -1343,13 +1367,22 @@ bool CSector::_OnTick()
 
 			if ( iRegionPeriodic && pChar->m_pArea )
 			{
+				// On a ship the char's area is the ship's own region, which has no events: fire the periodic
+				//  triggers (ambient sounds) on the sea/land region under it.
+				CRegionWorld* pAreaPeriodic = pChar->m_pArea;
+				if ( pAreaPeriodic->IsFlag(REGION_FLAG_SHIP) )
+				{
+					CRegionWorld* pAreaUnder = dynamic_cast<CRegionWorld*>(pChar->GetTopPoint().GetRegion(REGION_TYPE_AREA));
+					if ( pAreaUnder )
+						pAreaPeriodic = pAreaUnder;
+				}
 				if ( ( iRegionPeriodic == 2 ) && IsTrigUsed(TRIGGER_REGPERIODIC))
 				{
-					pChar->m_pArea->OnRegionTrigger( pChar, RTRIG_REGPERIODIC );
+					pAreaPeriodic->OnRegionTrigger( pChar, RTRIG_REGPERIODIC );
 					--iRegionPeriodic;
 				}
 				if ( IsTrigUsed(TRIGGER_CLIPERIODIC) )
-					pChar->m_pArea->OnRegionTrigger( pChar, RTRIG_CLIPERIODIC );
+					pAreaPeriodic->OnRegionTrigger( pChar, RTRIG_CLIPERIODIC );
 			}
 		}
 

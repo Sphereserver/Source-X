@@ -54,6 +54,8 @@ CServerConfig::CServerConfig()
 
 	m_fUseNTService		= false;
 	m_fUseHTTP			= 2;
+	m_fUseTelnet		= true;
+	m_fUseAxis			= true;
 	m_fUseAuthID		= true;
 	_iMapCacheTime		= 2ll  * 60 * MSECS_PER_SEC;
 	_iSectorSleepDelay  = 10ll * 60 * MSECS_PER_SEC;
@@ -132,6 +134,7 @@ CServerConfig::CServerConfig()
     m_fCanPetsDrinkPotion   = true;
 	m_fMonsterFight			= false;
 	m_fMonsterFear			= false;
+	m_iNPCSpellCastRange	= 10;
 	m_iLightDungeon			= 27;
 	m_iLightNight			= 25;	// dark before t2a.
 	m_iLightDay				= LIGHT_BRIGHT;
@@ -151,6 +154,7 @@ CServerConfig::CServerConfig()
 	m_fDeadCannotSeeLiving	= 0;
 	m_iMediumCanHearGhosts	= 1000;
 	m_iSkillPracticeMax		= 300;
+	m_fSkillDecay			= true;
 	m_iPacketDeathAnimation = true;
 	m_fCharTags				= false;
 	m_fVendorTradeTitle		= true;
@@ -185,7 +189,7 @@ CServerConfig::CServerConfig()
 	m_iStamRunningPenaltyOverweight = 100;
 	m_iStaminaLossAtWeight 	= 150;
 	m_iStaminaLossOverweight = 5;
-	m_iMountHeight			= false;
+	m_iMountHeight			= 0;
 	m_iMoveRate				= 100;
 	m_iArcheryMinDist		= 2;
 	m_iArcheryMaxDist		= 15;
@@ -663,6 +667,7 @@ enum RC_TYPE
 	RC_NPCNOFAMETITLE,			// m_NPCNoFameTitle
 	RC_NPCSHOVENPC,				// m_NPCShoveNPC
 	RC_NPCSKILLSAVE,			// m_iSaveNPCSkills
+	RC_NPCSPELLCASTRANGE,       // m_iNPCSpellCastRange
 	RC_NPCTRAINCOST,			// m_iTrainSkillCost
 	RC_NPCTRAINMAX,				// m_iTrainSkillMax
 	RC_NPCTRAINPERCENT,			// m_iTrainSkillPercent
@@ -692,6 +697,7 @@ enum RC_TYPE
 	RC_SCPFILES,
 	RC_SECTORSLEEP,				// _iSectorSleepDelay
 	RC_SECURE,
+	RC_SKILLDECAY,				// m_fSkillDecay
 	RC_SKILLPRACTICEMAX,		// m_iSkillPracticeMax
 	RC_SNOOPCRIMINAL,
 	RC_SPEECHOTHER,
@@ -722,6 +728,7 @@ enum RC_TYPE
 	RC_UOGSTATUS,				// m_fUOGStatus
 	RC_USEASYNCNETWORK,			// m_fUseAsyncNetwork
 	RC_USEAUTHID,				// m_fUseAuthID
+	RC_USEAXIS,					// m_fUseAxis
 	RC_USECRYPT,				// m_Usecrypt
 	RC_USEEXTRABUFFER,			// m_fUseExtraBuffer
 	RC_USEHTTP,					// m_fUseHTTP
@@ -729,6 +736,7 @@ enum RC_TYPE
     RC_USEMOBTYPES,             // m_fUseMobTypes
 	RC_USENOCRYPT,				// m_Usenocrypt
 	RC_USEPACKETPRIORITY,		// m_fUsePacketPriorities
+	RC_USETELNET,				// m_fUseTelnet
 	RC_VENDORMARKUP,			// m_iVendorMarkup
 	RC_VENDORMAXSELL,			// m_iVendorMaxSell
 	RC_VENDORTRADETITLE,		// m_fVendorTradeTitle
@@ -934,7 +942,7 @@ const CAssocReg CServerConfig::sm_szLoadKeys[RC_QTY + 1]
 	{ "MINKARMA",				{ ELEM_INT,		static_cast<uint>OFFSETOF(CServerConfig,m_iMinKarma)				}},
 	{ "MONSTERFEAR",			{ ELEM_BOOL,	static_cast<uint>OFFSETOF(CServerConfig,m_fMonsterFear)			}},
 	{ "MONSTERFIGHT",			{ ELEM_BOOL,	static_cast<uint>OFFSETOF(CServerConfig,m_fMonsterFight)			}},
-	{ "MOUNTHEIGHT",			{ ELEM_BOOL,	static_cast<uint>OFFSETOF(CServerConfig,m_iMountHeight)			}},
+	{ "MOUNTHEIGHT",			{ ELEM_INT,		static_cast<uint>OFFSETOF(CServerConfig,m_iMountHeight)			}},
 	{ "MOVERATE",				{ ELEM_INT,		static_cast<uint>OFFSETOF(CServerConfig,m_iMoveRate)				}},
 	{ "MULFILES",				{ ELEM_VOID,	0												}},
 	{ "MURDERDECAYTIME",		{ ELEM_INT,		static_cast<uint>OFFSETOF(CServerConfig,m_iMurderDecayTime)		}},
@@ -958,6 +966,7 @@ const CAssocReg CServerConfig::sm_szLoadKeys[RC_QTY + 1]
 	{ "NPCNOFAMETITLE",			{ ELEM_BOOL,	static_cast<uint>OFFSETOF(CServerConfig,m_NPCNoFameTitle)		}},
 	{ "NPCSHOVENPC",			{ ELEM_BOOL,	static_cast<uint>OFFSETOF(CServerConfig,m_NPCShoveNPC)			}},
 	{ "NPCSKILLSAVE",			{ ELEM_INT,		static_cast<uint>OFFSETOF(CServerConfig,m_iSaveNPCSkills)		}},
+    { "NPCSPELLCASTRANGE",      { ELEM_INT,     static_cast<uint>OFFSETOF(CServerConfig,m_iNPCSpellCastRange)		}},
 	{ "NPCTRAINCOST",			{ ELEM_INT,		static_cast<uint>OFFSETOF(CServerConfig,m_iTrainSkillCost)		}},
 	{ "NPCTRAINMAX",			{ ELEM_INT,		static_cast<uint>OFFSETOF(CServerConfig,m_iTrainSkillMax)		}},
 	{ "NPCTRAINPERCENT",		{ ELEM_INT,		static_cast<uint>OFFSETOF(CServerConfig,m_iTrainSkillPercent)	}},
@@ -987,6 +996,7 @@ const CAssocReg CServerConfig::sm_szLoadKeys[RC_QTY + 1]
 	{ "SCPFILES",				{ ELEM_CSTRING,	static_cast<uint>OFFSETOF(CServerConfig,m_sSCPBaseDir)			}},
 	{ "SECTORSLEEP",			{ ELEM_INT,		static_cast<uint>OFFSETOF(CServerConfig,_iSectorSleepDelay)		}},
 	{ "SECURE",					{ ELEM_BOOL,	static_cast<uint>OFFSETOF(CServerConfig,m_fSecure)				}},
+	{ "SKILLDECAY",				{ ELEM_BOOL,	static_cast<uint>OFFSETOF(CServerConfig,m_fSkillDecay)			}},
 	{ "SKILLPRACTICEMAX",		{ ELEM_INT,		static_cast<uint>OFFSETOF(CServerConfig,m_iSkillPracticeMax)		}},
 	{ "SNOOPCRIMINAL",			{ ELEM_INT,		static_cast<uint>OFFSETOF(CServerConfig,m_iSnoopCriminal)		}},
 	{ "SPEECHOTHER",			{ ELEM_CSTRING,	static_cast<uint>OFFSETOF(CServerConfig,m_sSpeechOther)			}},
@@ -1017,6 +1027,7 @@ const CAssocReg CServerConfig::sm_szLoadKeys[RC_QTY + 1]
 	{ "UOGSTATUS",				{ ELEM_BOOL,	static_cast<uint>OFFSETOF(CServerConfig,m_fUOGStatus)			}},
 	{ "USEASYNCNETWORK",		{ ELEM_INT,		static_cast<uint>OFFSETOF(CServerConfig,m_fUseAsyncNetwork)		}},
 	{ "USEAUTHID",				{ ELEM_BOOL,	static_cast<uint>OFFSETOF(CServerConfig,m_fUseAuthID)			}},	// we use authid like osi
+	{ "USEAXIS",				{ ELEM_BOOL,	static_cast<uint>OFFSETOF(CServerConfig,m_fUseAxis)			}},
 	{ "USECRYPT",				{ ELEM_BOOL,	static_cast<uint>OFFSETOF(CServerConfig,m_fUsecrypt)				}},	// we don't want crypt clients
 	{ "USEEXTRABUFFER",			{ ELEM_BOOL,	static_cast<uint>OFFSETOF(CServerConfig,m_fUseExtraBuffer)		}},
 	{ "USEHTTP",				{ ELEM_INT,		static_cast<uint>OFFSETOF(CServerConfig,m_fUseHTTP)				}},
@@ -1024,6 +1035,7 @@ const CAssocReg CServerConfig::sm_szLoadKeys[RC_QTY + 1]
     { "USEMOBTYPES",			{ ELEM_BOOL,	static_cast<uint>OFFSETOF(CServerConfig,m_fUseMobTypes)			} },
 	{ "USENOCRYPT",				{ ELEM_BOOL,	static_cast<uint>OFFSETOF(CServerConfig,m_fUsenocrypt)			}},	// we don't want no-crypt clients
 	{ "USEPACKETPRIORITY",		{ ELEM_BOOL,	static_cast<uint>OFFSETOF(CServerConfig,m_fUsePacketPriorities)	}},
+	{ "USETELNET",				{ ELEM_BOOL,	static_cast<uint>OFFSETOF(CServerConfig,m_fUseTelnet)			}},
 	{ "VENDORMARKUP",			{ ELEM_INT,		static_cast<uint>OFFSETOF(CServerConfig,m_iVendorMarkup)			}},
 	{ "VENDORMAXSELL",			{ ELEM_INT,		static_cast<uint>OFFSETOF(CServerConfig,m_iVendorMaxSell)		}},
 	{ "VENDORTRADETITLE",		{ ELEM_BOOL,	static_cast<uint>OFFSETOF(CServerConfig,m_fVendorTradeTitle)		}},
@@ -1677,15 +1689,18 @@ bool CServerConfig::r_WriteVal( lpctstr ptcKey, CSString & sVal, CTextConsole * 
 						if (IsDigit(ppVal[3][0]))
 						{
 							pt.m_map = (byte)(atoi(ppVal[3]));
+
+						    if (!g_MapList.IsMapSupported(pt.m_map)) {
+			                    g_Log.EventError("Unsupported Map %d\n", pt.m_map);
+						        return false;
+						    }
 						}
 						FALLTHROUGH;
 
 					case 3:
-						if ( IsDigit(ppVal[2][0]) || (( iArgs == 4 ) && ( ppVal[2][0] == '-' )) )
+						if (IsDigit(ppVal[2][0]) || ppVal[2][0] == '-')
 						{
-							pt.m_z = (char)(( iArgs == 4 ) ? atoi(ppVal[2]) : 0);
-							if ( iArgs == 3 )
-								pt.m_map = (byte)(atoi(ppVal[2]));
+							pt.m_z = static_cast<char>(atoi(ppVal[2]));
 						}
 						FALLTHROUGH;
 
@@ -4194,7 +4209,16 @@ bool CServerConfig::LoadResourceSection( CScript * pScript, bool fInsertSorted )
 		}
 		// Now scan it for DEFNAME= or DEFNAME2= stuff ?
 		pNewLink->SetLink(pResScript);
-		pNewLink->ScanSection( restype );
+
+		// ITEMDEF and MULTIDEF are both RES_ITEMDEF: only here we know which section header was used.
+		const bool fItemDefSection = (restype == RES_ITEMDEF) && !fNewStyleDef;
+		bool fMultiRegion = false;
+		pNewLink->ScanSection( restype, fItemDefSection ? &fMultiRegion : nullptr );
+		if (fItemDefSection && fMultiRegion)
+		{
+			g_Log.Event(LOGM_INIT|LOGL_WARN, "Deprecated: multi '%s' is defined in an ITEMDEF section. Multi items should be defined as MULTIDEF.\n",
+				pNewLink->GetResourceName());
+		}
 	}
 	else if ( pNewDef && pVarNum )
 	{
@@ -4399,7 +4423,14 @@ CResourceID CServerConfig::ResourceGetNewID( RES_TYPE restype, lpctstr pszName, 
 				break;
 			case RES_ITEMDEF:		// Define an item type
 				if (fNewStyleDef)	// indicates this is a multi and should have an appropriate offset applied
+				{
+					if ((iIndex < 0) || (iIndex >= MULTI_QTY))
+					{
+						g_Log.EventError("MULTIDEF index 0%x is out of range (max 0%x).\n", iIndex, MULTI_QTY - 1);
+						return ridInvalid;
+					}
 					rid = CResourceID(restype, iIndex + ITEMID_MULTI);
+				}
 				break;
 			default:
 				return rid;
@@ -4527,7 +4558,7 @@ CResourceID CServerConfig::ResourceGetNewID( RES_TYPE restype, lpctstr pszName, 
 		break;
 	case RES_ITEMDEF:		// Define an item type
 		iHashRange = 2000;
-		iIndex = ITEMID_SCRIPT2 + 0x4000;	// add another offset to avoid Sphere ranges.
+		iIndex = ITEMID_SCRIPT_NAMED;	// add another offset to avoid Sphere ranges (multis, see MULTI_QTY).
 		break;
 	case RES_TEMPLATE:		// Define lists of items. (for filling loot etc)
 		iHashRange = 2000;
@@ -5007,6 +5038,10 @@ bool CServerConfig::Load( bool fResync )
 	// ARGS:
 	//  fResync = just look for changes.
 
+	// Script files already indexed before this (re)load. On resync, files after these are new:
+	//  [RESOURCES] or the script dir listed them only now, so they were never loaded.
+	const size_t uiOldResourceFiles = m_ResourceFiles.size();
+
 	if ( ! fResync )
 	{
 		g_Install.FindInstall();
@@ -5109,8 +5144,17 @@ bool CServerConfig::Load( bool fResync )
             //  Also, is it worth it by a performance cost? It looks like the greatest part of the cpu time is consumed in unique_ptr moving.
             LoadResources( pResFile, true /*false*/ );
         }
+        else if ( j >= uiOldResourceFiles )
+        {
+            // A file added by this resync: load it whole, like at startup.
+            // ReSync() would skip it: opening it in AddResourceFile already stored its size and date,
+            //  so it doesn't look like a first check or a changed file.
+            LoadResources( pResFile, true );
+        }
         else
+        {
 			pResFile->ReSync();
+        }
 
 		g_Serv.PrintPercent( (size_t)(j + 1), count);
 	}

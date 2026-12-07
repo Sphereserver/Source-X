@@ -294,6 +294,7 @@ CChar::CChar( CREID_TYPE baseID ) :
 	m_virtualGold = 0;
 
 	_iTimePeriodicTick = 0;
+	_hPeriodicTickWheel = 0;
     _iTimeCreate = _iTimeLastHitsUpdate = CWorldGameTime::GetCurrentTime().GetTimeRaw();
     _iTimeNextRegen = _iTimeLastHitsUpdate + MSECS_PER_SEC;  // make it regen in one second from now, no need to instant regen.
     _iRegenTickCount = 0;
@@ -342,6 +343,17 @@ CChar::~CChar()
 {
 	ADDTOCALLSTACK("CChar::~CChar");
     EXC_TRY("Cleanup in destructor");
+
+    if (_IsPeriodicTickCollected())
+    {
+        // Destroyed while waiting for its periodic tick in the current pass of the world ticker (e.g. by a world save
+        //  done by the tick of another object): it must not be reached there anymore.
+        CWorldTickingList::ForgetCollectedChar(this);
+    }
+
+    // Deleting the contents can call Delete() on this char (e.g. removing the SPELL_Summon effect when a sector
+    //  closes at shutdown). Mark it first, so that Delete() doesn't delete it a second time.
+    _uiInternalStateFlags |= SF_DESTRUCTING;
 
 	CChar::DeletePrepare();
 	CChar::DeleteCleanup(true);
@@ -455,6 +467,12 @@ bool CChar::Delete(bool fForce)
 	ADDTOCALLSTACK("CChar::Delete");
     EXC_TRY("Cleanup in Delete method");
 
+    if (_IsBeingDestructed())
+    {
+        // Our destructor is running and is already deleting us: don't fire @Destroy or delete again.
+        return true;
+    }
+
 	if ((NotifyDelete(fForce) == false) && !fForce)
 		return false;
 
@@ -462,8 +480,10 @@ bool CChar::Delete(bool fForce)
 	if (IsClientActive())
 	{
 		CClient* pClient = GetClientActive();
-		pClient->CharDisconnect();
-		pClient->GetNetState()->markReadClosed();
+	    if (pClient) {
+		    pClient->CharDisconnect();
+		    pClient->GetNetState()->markReadClosed();
+	    }
 	}
 
 	DeletePrepare();
@@ -784,7 +804,7 @@ char CChar::GetFixZ( const CPointMap& pt, uint64 uiBlockFlags)
 			return pt.m_z;
 	}
 
-	if ( (uiHeightMount + pt.m_z >= block.m_Top.m_z) && g_Cfg.m_iMountHeight && !IsPriv(PRIV_ALLMOVE) )
+	if ( (uiHeightMount + pt.m_z >= block.m_Top.m_z) && IsMountHeightRestricted() && !IsPriv(PRIV_ALLMOVE) )
 		return pt.m_z;
 
 	return block.m_Bottom.m_z;
@@ -2229,7 +2249,7 @@ bool CChar::r_GetRef( lpctstr & ptcKey, CScriptObj * & pRef )
 				{
 					const int16 iPos = (int16)Exp_GetSingle(ptcKey);
 					CMultiStorage* pMultiStorage = m_pPlayer->GetMultiStorage();
-					if (pMultiStorage->GetHouseCountReal() <= iPos)
+					if (!pMultiStorage || pMultiStorage->GetHouseCountReal() <= iPos)
 					{
 						return false;
 					}
@@ -2243,7 +2263,7 @@ bool CChar::r_GetRef( lpctstr & ptcKey, CScriptObj * & pRef )
 				{
 					const int16 iPos = (int16)Exp_GetSingle(ptcKey);
 					CMultiStorage* pMultiStorage = m_pPlayer->GetMultiStorage();
-					if (pMultiStorage->GetShipCountReal() <= iPos)
+					if (!pMultiStorage || pMultiStorage->GetShipCountReal() <= iPos)
 					{
 						return false;
 					}
@@ -2399,8 +2419,9 @@ do_default:
 
             CChar* pCharArg = CUID::CharFindFromUID(m_followers[uiIndex].uid);
             if (!pCharArg)
-                return false;
+                return true;    // The follower doesn't exist anymore: return 0 (sVal already set) instead of an error, so scripts can check it.
 
+            SKIP_SEPARATORS(ptcKey);
             if (*ptcKey == '\0')
             {
                 sVal.SetValTrue();
@@ -3716,13 +3737,13 @@ bool CChar::r_LoadVal( CScript & s )
 			}
 			break;
 		case CHC_ACTARG1:
-			m_atUnk.m_dwArg1 = s.GetArgVal();
+            m_atUnk.m_dwArg1 = s.GetArgDWVal();
 			break;
 		case CHC_ACTARG2:
-			m_atUnk.m_dwArg2 = s.GetArgVal();
+            m_atUnk.m_dwArg2 = s.GetArgDWVal();
 			break;
 		case CHC_ACTARG3:
-			m_atUnk.m_dwArg3 = s.GetArgVal();
+            m_atUnk.m_dwArg3 = s.GetArgDWVal();
 			break;
 		case CHC_ACTION:
 		{
@@ -3739,98 +3760,105 @@ bool CChar::r_LoadVal( CScript & s )
 			break;
 		case CHC_ATTACKER:
 		{
-			if ( strlen(ptcKey) > 8 )
-			{
-				ptcKey += 8;
-				if ( *ptcKey == '.' )
-				{
-					++ptcKey;
-					if ( !strnicmp(ptcKey, "CLEAR", 5) )
-					{
-						if ( !m_lastAttackers.empty() )
-							Fight_ClearAll();
-						return true;
-					}
-					else if ( !strnicmp(ptcKey, "DELETE", 6) )
-					{
-						if ( !m_lastAttackers.empty() )
-						{
-							int idx = s.GetArgVal();
-							CChar *pChar = CUID::CharFindFromUID(idx);
-							if (!pChar)
-								return false;
-							Attacker_Delete(idx, false, ATTACKER_CLEAR_SCRIPT);
-						}
-						return true;
-					}
-					else if ( !strnicmp(ptcKey, "ADD", 3) )
-					{
-						CChar *pChar = CUID::CharFindFromUID(s.GetArgVal());
-						if ( !pChar )
-							return false;
-						Fight_Attack(pChar);
-						return true;
-					}
-					else if ( !strnicmp(ptcKey, "TARGET", 6) )
-					{
-						CChar *pChar = CUID::CharFindFromUID(s.GetArgVal());
-						if ( !pChar || (pChar == this) )	// can't set ourself as target
-						{
-							m_Fight_Targ_UID.InitUID();
-							return false;
-						}
-						m_Fight_Targ_UID = pChar->GetUID();
-						return true;
-					}
+            if ( strlen(ptcKey) <= 8 )
+                return false;
 
-					int attackerIndex = Exp_GetVal(ptcKey);
+            ptcKey += 8;
+            if ( *ptcKey != '.' )
+                return false;
 
-					SKIP_SEPARATORS(ptcKey);
-					if ( attackerIndex < GetAttackersCount() )
-					{
-						if ( !strnicmp(ptcKey, "DAM", 3) )
-						{
-							Attacker_SetDam(attackerIndex, s.GetArgVal());
-							return true;
-						}
-						else if ( !strnicmp(ptcKey, "ELAPSED", 7) )
-						{
-							Attacker_SetElapsed(attackerIndex, s.GetArgVal());
-							return true;
-						}
-						else if ( !strnicmp(ptcKey, "THREAT", 6) )
-						{
-							Attacker_SetThreat(attackerIndex, s.GetArgVal());
-							return true;
-						}
-						else if ( !strnicmp(ptcKey, "DELETE", 6) )
-						{
-							Attacker_Delete(attackerIndex, false, ATTACKER_CLEAR_SCRIPT);
-							return true;
-						}
-						else if ( !strnicmp(ptcKey, "IGNORE", 6) )
-						{
-							bool fIgnore = s.GetArgVal() < 1 ? 0 : 1;
-							Attacker_SetIgnore(attackerIndex, fIgnore);
-							return true;
-						}
-					}
-				}
-			}
+            ++ptcKey;
+            if ( !strnicmp(ptcKey, "CLEAR", 5) )
+            {
+                if ( !m_lastAttackers.empty() )
+                    Fight_ClearAll();
+                return true;
+            }
+            else if ( !strnicmp(ptcKey, "DELETE", 6) )
+            {
+                if ( !m_lastAttackers.empty() )
+                {
+                    int idx = s.GetArgVal();
+                    CChar *pChar = CUID::CharFindFromUID(idx);
+                    if (!pChar)
+                        return false;
+                    Attacker_Delete(idx, false, ATTACKER_CLEAR_SCRIPT);
+                }
+                return true;
+            }
+            else if ( !strnicmp(ptcKey, "ADD", 3) )
+            {
+                CChar *pChar = CUID::CharFindFromUID(s.GetArgVal());
+                if ( !pChar )
+                    return false;
+                Fight_Attack(pChar);
+                return true;
+            }
+            else if ( !strnicmp(ptcKey, "TARGET", 6) )
+            {
+                CChar *pChar = CUID::CharFindFromUID(s.GetArgVal());
+                if ( !pChar || (pChar == this) )	// can't set ourself as target
+                {
+                    m_Fight_Targ_UID.InitUID();
+                    return false;
+                }
+                m_Fight_Targ_UID = pChar->GetUID();
+                return true;
+            }
+
+            int attackerIndex = Exp_GetVal(ptcKey);
+
+            SKIP_SEPARATORS(ptcKey);
+            if ( attackerIndex >= GetAttackersCount() )
+                return false;
+
+            if ( !strnicmp(ptcKey, "DAM", 3) )
+            {
+                Attacker_SetDam(attackerIndex, s.GetArgVal());
+                return true;
+            }
+            else if ( !strnicmp(ptcKey, "ELAPSED", 7) )
+            {
+                Attacker_SetElapsed(attackerIndex, s.GetArgVal());
+                return true;
+            }
+            else if ( !strnicmp(ptcKey, "THREAT", 6) )
+            {
+                Attacker_SetThreat(attackerIndex, s.GetArgVal());
+                return true;
+            }
+            else if ( !strnicmp(ptcKey, "DELETE", 6) )
+            {
+                Attacker_Delete(attackerIndex, false, ATTACKER_CLEAR_SCRIPT);
+                return true;
+            }
+            else if ( !strnicmp(ptcKey, "IGNORE", 6) )
+            {
+                bool fIgnore = s.GetArgVal() < 1 ? 0 : 1;
+                Attacker_SetIgnore(attackerIndex, fIgnore);
+                return true;
+            }
+
 			return false;
 		}
 		case CHC_BODY:
 			SetID( (CREID_TYPE)(g_Cfg.ResourceGetIndexType( RES_CHARDEF, s.GetArgStr())) );
 			break;
 		case CHC_BREATH:
-			{
-				if ( !strnicmp(ptcKey, "BREATH.MAXDIST", 14) || !strnicmp(ptcKey, "BREATH.DAM", 10) || !strnicmp(ptcKey, "BREATH.HUE", 10) || !strnicmp(ptcKey, "BREATH.ANIM", 11) || !strnicmp(ptcKey, "BREATH.TYPE", 11) || !strnicmp(ptcKey, "BREATH.DAMTYPE", 14))
-				{
-					SetDefNum(s.GetKey(), s.GetArgLLVal());
-					return true;
-				}
-				return false;
-			}break;
+        {
+            ptcKey += 6;
+            if ( *ptcKey != '.' )
+                return false;
+            ++ptcKey;
+
+            if (   !strnicmp(ptcKey, "MAXDIST", 7) || !strnicmp(ptcKey, "DAM", 3) || !strnicmp(ptcKey, "HUE", 3)
+                || !strnicmp(ptcKey, "ANIM", 4) || !strnicmp(ptcKey, "TYPE", 4) || !strnicmp(ptcKey, "DAMTYPE", 7))
+            {
+                SetDefNum(s.GetKey(), s.GetArgLLVal());
+                return true;
+            }
+            return false;
+        }
         case CHC_CREATE:
             {
                 if (g_Serv.IsLoadingGeneric())
@@ -4503,7 +4531,7 @@ bool CChar::r_Verb( CScript &s, CTextConsole * pSrc ) // Execute command from sc
 		case CHV_CONSUME:
 			{
 				CResourceQtyArray Resources;
-				Resources.Load( s.GetArgStr() );
+				Resources.Load( s.GetArgStr(), RES_ITEMDEF );	// a bare ID is an item, like in RESTEST
 				ResourceConsume( &Resources, 1, false );
 			}
 			break;
@@ -4802,7 +4830,7 @@ bool CChar::r_Verb( CScript &s, CTextConsole * pSrc ) // Execute command from sc
 
 			CChar * pChar = CUID::CharFindFromUID(s.GetArgDWVal()); // otherwise we try to run it from the CChar with the given UID.
             if (pChar)
-                return pChar->NPC_PetSetOwner(this);
+                return NPC_PetSetOwner(pChar);
             return false;   // Something went wrong, giving a warning of it.
         }
 
