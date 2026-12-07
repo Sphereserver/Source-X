@@ -161,7 +161,8 @@ public:
 	CPointMap m_ptHome;			// What is our "home" region. (towns and bounding of NPC's)
 
 	int64  _iTimeCreate;	    // When was I created ?
-	int64  _iTimePeriodicTick;
+	int64  _iTimePeriodicTick;  // != 0 if registered in the world periodic ticking wheel.
+	uint32 _hPeriodicTickWheel;   // Handle of the entry in the world periodic ticking wheel (CTickWheel), 0 if not registered.
 	int64  _iTimeNextRegen;	    // When did I get my last regen tick ?
 
 	int64 _iTimeLastHitsUpdate;
@@ -1216,6 +1217,7 @@ public:
 	bool CheckCorpseCrime( CItemCorpse *pCorpse, bool fLooting, bool fTest );
 	CItemCorpse * FindMyCorpse( bool fIgnoreLOS = false, int iRadius = 2) const;
 	CItemCorpse * MakeCorpse( bool fFrontFall );
+    bool Anim_HasDieForward() const;
     bool RaiseCorpse( CItemCorpse * pCorpse );
 
     enum class DeathRequestResult

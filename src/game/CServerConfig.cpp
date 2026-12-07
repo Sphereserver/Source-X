@@ -4213,7 +4213,16 @@ bool CServerConfig::LoadResourceSection( CScript * pScript, bool fInsertSorted )
 		}
 		// Now scan it for DEFNAME= or DEFNAME2= stuff ?
 		pNewLink->SetLink(pResScript);
-		pNewLink->ScanSection( restype );
+
+		// ITEMDEF and MULTIDEF are both RES_ITEMDEF: only here we know which section header was used.
+		const bool fItemDefSection = (restype == RES_ITEMDEF) && !fNewStyleDef;
+		bool fMultiRegion = false;
+		pNewLink->ScanSection( restype, fItemDefSection ? &fMultiRegion : nullptr );
+		if (fItemDefSection && fMultiRegion)
+		{
+			g_Log.Event(LOGM_INIT|LOGL_WARN, "Deprecated: multi '%s' is defined in an ITEMDEF section. Multi items should be defined as MULTIDEF.\n",
+				pNewLink->GetResourceName());
+		}
 	}
 	else if ( pNewDef && pVarNum )
 	{
@@ -4418,7 +4427,14 @@ CResourceID CServerConfig::ResourceGetNewID( RES_TYPE restype, lpctstr pszName, 
 				break;
 			case RES_ITEMDEF:		// Define an item type
 				if (fNewStyleDef)	// indicates this is a multi and should have an appropriate offset applied
+				{
+					if ((iIndex < 0) || (iIndex >= MULTI_QTY))
+					{
+						g_Log.EventError("MULTIDEF index 0%x is out of range (max 0%x).\n", iIndex, MULTI_QTY - 1);
+						return ridInvalid;
+					}
 					rid = CResourceID(restype, iIndex + ITEMID_MULTI);
+				}
 				break;
 			default:
 				return rid;
@@ -4546,7 +4562,7 @@ CResourceID CServerConfig::ResourceGetNewID( RES_TYPE restype, lpctstr pszName, 
 		break;
 	case RES_ITEMDEF:		// Define an item type
 		iHashRange = 2000;
-		iIndex = ITEMID_SCRIPT2 + 0x4000;	// add another offset to avoid Sphere ranges.
+		iIndex = ITEMID_SCRIPT_NAMED;	// add another offset to avoid Sphere ranges (multis, see MULTI_QTY).
 		break;
 	case RES_TEMPLATE:		// Define lists of items. (for filling loot etc)
 		iHashRange = 2000;
@@ -5026,6 +5042,10 @@ bool CServerConfig::Load( bool fResync )
 	// ARGS:
 	//  fResync = just look for changes.
 
+	// Script files already indexed before this (re)load. On resync, files after these are new:
+	//  [RESOURCES] or the script dir listed them only now, so they were never loaded.
+	const size_t uiOldResourceFiles = m_ResourceFiles.size();
+
 	if ( ! fResync )
 	{
 		g_Install.FindInstall();
@@ -5128,8 +5148,17 @@ bool CServerConfig::Load( bool fResync )
             //  Also, is it worth it by a performance cost? It looks like the greatest part of the cpu time is consumed in unique_ptr moving.
             LoadResources( pResFile, true /*false*/ );
         }
+        else if ( j >= uiOldResourceFiles )
+        {
+            // A file added by this resync: load it whole, like at startup.
+            // ReSync() would skip it: opening it in AddResourceFile already stored its size and date,
+            //  so it doesn't look like a first check or a changed file.
+            LoadResources( pResFile, true );
+        }
         else
+        {
 			pResFile->ReSync();
+        }
 
 		g_Serv.PrintPercent( (size_t)(j + 1), count);
 	}

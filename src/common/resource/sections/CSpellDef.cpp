@@ -254,7 +254,7 @@ bool CSpellDef::r_LoadVal( CScript &s )
             m_sTargetPrompt	= s.GetArgStr();
             break;
         case SPC_RESOURCES:
-            m_Reags.Load( s.GetArgStr());
+            m_Reags.Load( s.GetArgStr(), RES_ITEMDEF );	// reagents: a bare ID is an item
             break;
         case SPC_RUNE_ITEM:
             m_idSpell = (ITEMID_TYPE)(g_Cfg.ResourceGetIndexType( RES_ITEMDEF, s.GetArgStr()));

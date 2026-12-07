@@ -4313,12 +4313,50 @@ void CChar::Wake()
     UpdateMode(false, nullptr);
 }
 
+// Has the animation of my body the "die forward" action (DIE2)?
+// It's the same choice made by GenerateAnimate for ANIM_DIE_FORWARD: custom anims without it are marked in the CHARDEF
+//  with AFLAG_CUST_ANI_NO_DIE2 / AFLAG_CUST_MON_NO_DIE2 (ANIM=), depending on the action set (animal or monster) of the body.
+bool CChar::Anim_HasDieForward() const
+{
+	ADDTOCALLSTACK("CChar::Anim_HasDieForward");
+	if ( IsPlayableCharacter() )
+		return true;
+
+	const CREID_TYPE dispID = GetDispID();
+	CUOMobTypesEntry mobTypesRow {MOBTE_QTY, 0};
+	if ( g_Cfg.m_fUseMobTypes && g_Install.m_mobtypes.IsLoaded() )
+	{
+		const CUOMobTypesEntry *pMobtEntry = g_Install.m_mobtypes.GetEntry(dispID);
+		if ( pMobtEntry->m_uiType != MOBTE_QTY )
+		{
+			mobTypesRow.m_uiType = pMobtEntry->m_uiType;
+			mobTypesRow.m_uiFlags = pMobtEntry->m_uiFlags;
+		}
+	}
+	if ( mobTypesRow.m_uiType == MOBTE_QTY )
+		mobTypesRow.m_uiType = (dispID >= CREID_HORSE_TAN) ? MOBTE_ANIMAL : MOBTE_MONSTER;
+
+	if ( (mobTypesRow.m_uiFlags & ATFLAG_UseUopAnimation) || (mobTypesRow.m_uiType == MOBTE_SEA_MONSTER) )
+		return true;
+
+	const CCharBase *pCharDef = Char_GetDef();
+	if ( (mobTypesRow.m_uiType == MOBTE_ANIMAL && !(mobTypesRow.m_uiFlags & ATFLAG_CalculateOffsetLowGroupExtended))
+		|| (mobTypesRow.m_uiType == MOBTE_MONSTER && (mobTypesRow.m_uiFlags & ATFLAG_CalculateOffsetByLowGroup)) )
+		return !(pCharDef->m_Anims & AFLAG_CUST_ANI_NO_DIE2);
+
+	return !(pCharDef->m_Anims & AFLAG_CUST_MON_NO_DIE2) && (dispID != CREID_SHADOW_LORD);
+}
+
 // Sleep
 void CChar::SleepStart( bool fFrontFall )
 {
 	ADDTOCALLSTACK("CChar::SleepStart");
 	if (IsStatFlag(STATF_DEAD|STATF_SLEEPING|STATF_POLYMORPH))
 		return;
+
+	// No front fall if my anim doesn't have the DIE2 action (same as Death)
+	if ( fFrontFall && !Anim_HasDieForward() )
+		fFrontFall = false;
 
 	CItemCorpse *pCorpse = MakeCorpse(fFrontFall);
 	if (pCorpse == nullptr)
@@ -4442,7 +4480,8 @@ CChar::DeathRequestResult CChar::Death()
     }
 
 	// Create the corpse item
-    bool fFrontFall = g_Rand.GetValFast(2);
+    // No front fall if my anim doesn't have the DIE2 action: the client can't draw the corpse (it disappears)
+    const bool fFrontFall = Anim_HasDieForward() ? (g_Rand.GetValFast(2) != 0) : false;
 	CItemCorpse * pCorpse = MakeCorpse(fFrontFall);
 	if ( pCorpse )
 	{
@@ -5905,13 +5944,16 @@ bool CChar::IsTickableEvenIfDisconnected() const
     const bool fSkillRidden = (Skill_GetActive() == NPCACT_RIDDEN);
     const bool fStatfRidden = IsStatFlag(STATF_RIDDEN);
     const bool fRidden = fSkillRidden || fStatfRidden;
+    const dword dwUidMine = GetUID().GetObjUID();
 
     // Validation step.
 
-    if (fSkillRidden)
-        ASSERT(fStatfRidden);
-    else if (fStatfRidden)
-        ASSERT(fSkillRidden);
+    if (fSkillRidden && !fStatfRidden)
+        g_Log.EventError("Char name='%s' UID=0%" PRIx32 " ACTION is NPCACT_RIDDEN but does not have STATF_RIDDEN flag.\n",
+                         GetName(), dwUidMine);
+    else if (fStatfRidden && !fSkillRidden)
+        g_Log.EventError("Char name='%s' UID=0%" PRIx32 " has STATF_RIDDEN flag but ACTION is not NPCACT_RIDDEN.\n",
+                         GetName(), dwUidMine);
 
     // Skip the following checks at startup stage, because the mount item or rider might have not been created yet.
     const bool fShouldCheck = !g_Serv.IsStartupLoadingScripts();
@@ -5922,16 +5964,21 @@ bool CChar::IsTickableEvenIfDisconnected() const
         const CItem *pLinkedItem = m_atRidden.m_uidFigurine.ItemFind(); // CUID::ItemFindFromUID(m_atRidden.m_uidFigurine.GetPrivateUID());
         if (!pLinkedItem)
         {
-            g_Log.EventError("Char name='%s' UID=0%" PRIx32 " is ridden but isn't linked to any mount item or figurine (ACTARG1=0%" PRIx32 ")\n",
-                             GetName(), GetUID().GetObjUID(), m_atRidden.m_uidFigurine.GetObjUID());
-            return false;
+            const CChar* pOwner = GetOwner();
+            const dword dwUidOwner = !pOwner ? 0 : pOwner->GetUID().GetObjUID();
+            const dword dwUidFigurine = m_atRidden.m_uidFigurine.GetObjUID();
+            g_Log.EventError("Char name='%s' UID=0%" PRIx32 " (Owner UID=0%" PRIx32 ") is ridden but not linked to any mount item or figurine (ACTARG1=0%" PRIx32 ").\n",
+                             GetName(), dwUidMine, dwUidOwner, dwUidFigurine);
+
+            // Nothing else to validate without the linked item. Keep it tickable anyway.
+            return true;
         }
 
-        const CChar *pRider = !pLinkedItem ? nullptr : pLinkedItem->m_uidLink.CharFind();
+        const CChar *pRider = pLinkedItem->m_uidLink.CharFind();
         if (pRider && pLinkedItem->IsType(IT_EQ_HORSE))
         {
             // The linked item is a mount item.
-            // I am actually riding this NPC/mount.  Its disconnected "body" should continue to tick.
+            // I am actually riding this NPC/mount. Its disconnected "body" should continue to tick.
 
             if (!IsStatFlag(STATF_PET))
             {
@@ -5952,9 +5999,12 @@ bool CChar::IsTickableEvenIfDisconnected() const
         }
         else
         {
-            g_Log.EventError("Char name='%s' UID=0%" PRIx32 " is ridden but linked to mount item with invalid type (UID=0%" PRIx32 ")?\n",
-                             GetName(), GetUID().GetObjUID(), pLinkedItem->GetUID().GetObjUID());
-            return false;
+            const CChar* pOwner = GetOwner();
+            const dword dwUidOwner = !pOwner ? 0 : pOwner->GetUID().GetObjUID();
+            const dword dwUidMountItem = pLinkedItem->GetUID().GetObjUID();
+
+            g_Log.EventError("Char name='%s' UID=0%" PRIx32 " (Owner UID=0%" PRIx32 ") is ridden but linked to mount item with invalid type (UID=0%" PRIx32 ")?\n",
+                             GetName(), dwUidMine, dwUidOwner, dwUidMountItem);
         }
     }
 

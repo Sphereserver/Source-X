@@ -2434,14 +2434,13 @@ void CClient::Event_SingleClick( CUID uid )
 	//	   requests when clicking on obj.
 
     CObjBase * pObj = uid.ObjFind();
-	if (!pObj || (m_pChar == nullptr)) {
+	if (m_pChar == nullptr) {
 		return;
 	}
 
-	if ( !m_pChar->CanSee(pObj) )
+	if (!pObj || !m_pChar->CanSee(pObj))
 	{
-		// ALLNAMES makes this happen as we are running thru an area,
-		// so display no msg. Do not use addObjectRemoveCantSee()
+		// ALLNAMES makes this happen as we are running through an area, so display no msg. Do not use addObjectRemoveCantSee().
 		addObjectRemove(uid);
 		return;
 	}
