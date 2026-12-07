@@ -4311,3 +4311,5 @@ When setting a property like MORE to the a spell or skill defname, trying to rea
   - If you add `WebIdentity` and set `WebIdentityForce` to 1, it will prohibit any client without web identity to log in
   - If you don't add `WebIdentity`, behavior will stay as it was
   
+07-12-2026, DavideRei
+- Added: sphere.ini setting CombatShipSeaRange (default 0 = disabled): in a fight between a char on a ship and an NPC able to swim (CAN_C_SWIM) outside of it, the melee reach of both is at least this many tiles. The hull keeps a swimming creature away from who stands on the deck, so without it they often can't reach each other in melee (fighting from a ship still needs COMBAT_ALLOWHITFROMSHIP). The longer reaches (RANGE of the char or of the weapon) are kept, NPCs on either side move in only up to this distance, and FIGHTRANGE now gives the reach against the current fight target.
