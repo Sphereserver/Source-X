@@ -4220,7 +4220,7 @@ bool CServerConfig::LoadResourceSection( CScript * pScript, bool fInsertSorted )
 		pNewLink->ScanSection( restype, fItemDefSection ? &fMultiRegion : nullptr );
 		if (fItemDefSection && fMultiRegion)
 		{
-			g_Log.EventDeprecated("Deprecated: multi '%s' is defined in an ITEMDEF section. Multi items should be defined as MULTIDEF.\n", pNewLink->GetResourceName());
+			g_Log.EventDeprecated("Multi '%s' is defined in an ITEMDEF section. Multi items should be defined as MULTIDEF.\n", pNewLink->GetResourceName());
 		}
 	}
 	else if ( pNewDef && pVarNum )

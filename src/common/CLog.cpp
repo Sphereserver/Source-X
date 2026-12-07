@@ -268,7 +268,11 @@ int CLog::EventStr( dword dwMask, lpctstr pszMsg, ConsoleTextColor iLogColor) no
 			case LOGL_WARN:
                 pszLabel = "WARNING:";
                 iLogTypeColor = CTCOL_RED;
-				break;
+		        break;
+		    case LOGL_DEPRECATED:
+		        pszLabel = "DEPRECATED:";
+		        iLogTypeColor = CTCOL_YELLOW;
+		        break;
 		}
 
 		// Get the script context. (if there is one)
@@ -294,7 +298,7 @@ int CLog::EventStr( dword dwMask, lpctstr pszMsg, ConsoleTextColor iLogColor) no
 			if ( pszLabel )	// some sort of error
 			{
 				g_Serv.PrintStr( iLogTypeColor, pszLabel );
-                if ((dwMask & 0x07) == LOGL_WARN)
+			    if (((dwMask & LOGL_QTY) == LOGL_WARN) || ((dwMask & LOGL_QTY) == LOGL_DEPRECATED))
                 {
                     iLogTextColor = CTCOL_DEFAULT;
                 }
