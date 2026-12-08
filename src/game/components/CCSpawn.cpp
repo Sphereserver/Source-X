@@ -506,17 +506,23 @@ void CCSpawn::GenerateChar()
     GenerateChar(GetCharRid());
 }
 
-uint16 CCSpawn::Refill()
+uint16 CCSpawn::Regenerate()
 {
-    ADDTOCALLSTACK("CCSpawn::Refill");
+    ADDTOCALLSTACK("CCSpawn::Regenerate");
     CItem *pSpawnItem = GetLink();
     // Champion spawns have their own levels and timing.
     const bool fChar = pSpawnItem->IsType(IT_SPAWN_CHAR);
     if (!fChar && !pSpawnItem->IsType(IT_SPAWN_ITEM))
         return 0;
-    // A stopped spawn (STOP) has no timer: leave it empty.
-    if (!pSpawnItem->IsTopLevel() || !pSpawnItem->IsTimerSet())
+    if (!pSpawnItem->IsTopLevel())
         return 0;
+    // A stopped spawn (STOP) has no timer and nothing spawned: leave it empty.
+    // A full spawn has no timer too (AddObj stops it), but it still has what it generated.
+    if (!pSpawnItem->IsTimerSet() && (GetCurrentSpawned() == 0))
+        return 0;
+
+    // Remove what was generated (tamed pets and picked up items are not linked to the spawn anymore).
+    KillChildren();
 
     uint16 uiGenerated = 0;
     const uint16 uiAmount = GetAmount();
@@ -534,6 +540,15 @@ uint16 CCSpawn::Refill()
             break;
         uiGenerated += (uiNow - uiCurrent);
         uiCurrent = uiNow;
+    }
+
+    // If it was full its timer was stopped: when it couldn't be filled again, start it so it keeps trying.
+    if ((uiCurrent < uiAmount) && !pSpawnItem->IsTimerSet())
+    {
+        int64 iMinutes = (_iTimeHi <= 0) ? (g_Rand.GetLLVal(30) + 1) : g_Rand.GetVal2(_iTimeLo, _iTimeHi);
+        if (iMinutes <= 0)
+            iMinutes = 1;
+        pSpawnItem->_SetTimeoutS(iMinutes * 60);
     }
     return uiGenerated;
 }

@@ -1165,7 +1165,8 @@ void CSector::Close(bool fClosingWorld)
 size_t CSector::Respawn()
 {
 	ADDTOCALLSTACK("CSector::Respawn");
-	// RESPAWN: generate what the spawns in this sector are missing, up to their AMOUNT.
+	// RESPAWN: the spawns in this sector remove what they generated and generate it again, up to their AMOUNT
+	//  (e.g. to apply the changes made to the scripts of chars and items).
 	// (It used to resurrect the dead NPCs still in the world, from when story NPCs stayed dead
 	//  waiting for it: today only bonded pets stay dead in the world.)
 	// skip sectors in unsupported maps
@@ -1182,7 +1183,7 @@ size_t CSector::Respawn()
         // The spawn component of this item (GetSpawn() would return the spawn that generated it).
         CCSpawn *pSpawn = static_cast<CCSpawn *>(pItem->GetComponent(COMP_SPAWN));
         if (pSpawn)
-            uiGenerated += pSpawn->Refill();
+            uiGenerated += pSpawn->Regenerate();
     }
     return uiGenerated;
 }
