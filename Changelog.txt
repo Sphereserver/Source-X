@@ -4311,3 +4311,6 @@ When setting a property like MORE to the a spell or skill defname, trying to rea
   - If you add `WebIdentity` and set `WebIdentityForce` to 1, it will prohibit any client without web identity to log in
   - If you don't add `WebIdentity`, behavior will stay as it was
   
+08-12-2026, DavideRei
+- Fixed: @Eat added the current stat value to LOCAL.Hits/Mana/Stam/Food, which are then added to the stat again: with the trigger in use every meal doubled the current hits, mana and stamina (up to the maximum) and set the food to 2*food + meal. The locals are now only the change, as documented, and they can also be negative (they were cast to an unsigned value).
+- Fixed: @Eat ARGN1 was used as the maximum value of the stats, so ARGN1=1 set them to 1. As documented, ARGN1=1 now lets the stats go past their maximum, and 0 (the default) stops them at the maximum, also with OF_StatAllowValOverMax (a value already above the maximum isn't lowered).
