@@ -506,7 +506,7 @@ void CCSpawn::GenerateChar()
     GenerateChar(GetCharRid());
 }
 
-uint16 CCSpawn::Regenerate()
+uint16 CCSpawn::Regenerate(bool fRemove)
 {
     ADDTOCALLSTACK("CCSpawn::Regenerate");
     CItem *pSpawnItem = GetLink();
@@ -521,8 +521,26 @@ uint16 CCSpawn::Regenerate()
     if (!pSpawnItem->IsTimerSet() && (GetCurrentSpawned() == 0))
         return 0;
 
-    // Remove what was generated (tamed pets and picked up items are not linked to the spawn anymore).
-    KillChildren();
+    // RESPAWN 1: remove what was generated, so it's generated again (e.g. after changing its scripts).
+    // Tamed pets and picked up items are not linked to the spawn anymore. TAG.NoRespawn on the spawn
+    //  keeps all it generated, on a generated char/item keeps that one.
+    if (fRemove && (pSpawnItem->m_TagDefs.GetKeyNum("NoRespawn") == 0))
+    {
+        pSpawnItem->m_CanMask |= CAN_O_NOSLEEP;
+        const std::vector<CUID> vecUids(_uidList);
+        for (const CUID& uid : vecUids)
+        {
+            CObjBase *pObj = uid.ObjFind();
+            if (pObj && (pObj->m_TagDefs.GetKeyNum("NoRespawn") != 0))
+                continue;
+            _uidList.erase(std::find(_uidList.begin(), _uidList.end(), uid));
+            if (pObj)
+            {
+                pObj->SetSpawn(nullptr);    // As in KillChildren: don't call DelObj.
+                pObj->Delete();
+            }
+        }
+    }
 
     uint16 uiGenerated = 0;
     const uint16 uiAmount = GetAmount();

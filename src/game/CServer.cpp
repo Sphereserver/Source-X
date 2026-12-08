@@ -2144,7 +2144,8 @@ log_cont:
 			break;
 
 		case SV_RESPAWN:
-			g_World.Respawn();
+			// RESPAWN [1]: 1 to remove what the spawns generated and generate it again.
+			g_World.Respawn(s.HasArgs() && (s.GetArgLLVal() != 0));
 			break;
 
 		case SV_RESTOCK:

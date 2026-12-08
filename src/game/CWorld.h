@@ -229,7 +229,7 @@ public:
 		return _Ticker.IsTicking();
 	}
 	void Restock();
-	void Respawn();
+	void Respawn(bool fRemove);
 
 	static bool OpenScriptBackup(CScript& s, lpctstr pszBaseDir, lpctstr pszBaseName, int savecount);
     bool CheckAvailableSpaceForSave(bool fStatics);

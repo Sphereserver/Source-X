@@ -1682,11 +1682,11 @@ bool CWorld::r_LoadVal( CScript &s )
 	return false;
 }
 
-void CWorld::Respawn()
+void CWorld::Respawn(bool fRemove)
 {
 	ADDTOCALLSTACK("CWorld::Respawn");
-	// Generate what all the spawns in the world are missing.
-	g_Log.Event(LOGL_EVENT, "World Respawn: started.\n");
+	// Generate what all the spawns in the world are missing (fRemove: remove what they generated and generate it again).
+	g_Log.Event(LOGL_EVENT, "World Respawn%s: started.\n", fRemove ? " (remove and generate again)" : "");
     g_Serv.SetServerMode(ServMode::RestockAll);
     size_t uiGenerated = 0;
 	for ( int m = 0; m < MAP_SUPPORTED_QTY; ++m )
@@ -1700,7 +1700,7 @@ void CWorld::Respawn()
 
             CSector* pSector = _Sectors.GetSectorByIndexUnchecked(m, s);
 			ASSERT(pSector);
-			uiGenerated += pSector->Respawn();
+			uiGenerated += pSector->Respawn(fRemove);
 
 			EXC_CATCH;
 		}

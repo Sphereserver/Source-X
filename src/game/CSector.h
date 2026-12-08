@@ -130,7 +130,7 @@ public:
 
 	// Other resources.
 	void Restock();
-	size_t Respawn();	// generate what the spawns are missing, returns how many objects
+	size_t Respawn(bool fRemove);	// generate what the spawns are missing (fRemove: all again), returns how many objects
 
 	void Close(bool fClosingWorld);
 	virtual lpctstr GetName() const override { return "Sector"; }

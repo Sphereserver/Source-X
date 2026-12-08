@@ -389,8 +389,24 @@ bool CSector::r_Verb( CScript & s, CTextConsole * pSrc )
 			SetWeather(s.HasArgs() ? WEATHER_TYPE(s.GetArgVal()) : WEATHER_RAIN);
 			break;
 		case SEV_RESPAWN:
-			( toupper(s.GetArgRaw()[0]) == 'A' ) ? g_World.Respawn() : (void)Respawn();
+		{
+			// RESPAWN [ALL][,1]: ALL for the whole world, 1 to remove what the spawns generated and generate it again.
+			tchar *ppArgs[2];
+			const int iArgs = Str_ParseCmds(s.GetArgStr(), ppArgs, (int)ARRAY_COUNT(ppArgs), ", ");
+			bool fAll = false, fRemove = false;
+			for (int i = 0; i < iArgs; ++i)
+			{
+				if (toupper(ppArgs[i][0]) == 'A')
+					fAll = true;
+				else
+				{
+					lpctstr ptcArg = ppArgs[i];
+					fRemove = (Exp_GetLLVal(ptcArg) != 0);
+				}
+			}
+			fAll ? g_World.Respawn(fRemove) : (void)Respawn(fRemove);
 			break;
+		}
 		case SEV_RESTOCK:	// x
 			// restock now all the vendors in the Sector (or in the World), the spawns are refilled by RESPAWN.
 			( toupper(s.GetArgRaw()[0]) == 'A' ) ? g_World.Restock() : Restock();
@@ -1162,11 +1178,12 @@ void CSector::Close(bool fClosingWorld)
 	//m_RegionLinks.clear();
 }
 
-size_t CSector::Respawn()
+size_t CSector::Respawn(bool fRemove)
 {
 	ADDTOCALLSTACK("CSector::Respawn");
-	// RESPAWN: the spawns in this sector remove what they generated and generate it again, up to their AMOUNT
-	//  (e.g. to apply the changes made to the scripts of chars and items).
+	// RESPAWN: the spawns in this sector generate what they are missing, up to their AMOUNT.
+	// With fRemove (RESPAWN 1) they first remove what they generated, so it's all generated again
+	//  (e.g. to apply the changes made to the scripts of chars and items), except what has TAG.NoRespawn.
 	// (It used to resurrect the dead NPCs still in the world, from when story NPCs stayed dead
 	//  waiting for it: today only bonded pets stay dead in the world.)
 	// skip sectors in unsupported maps
@@ -1183,7 +1200,7 @@ size_t CSector::Respawn()
         // The spawn component of this item (GetSpawn() would return the spawn that generated it).
         CCSpawn *pSpawn = static_cast<CCSpawn *>(pItem->GetComponent(COMP_SPAWN));
         if (pSpawn)
-            uiGenerated += pSpawn->Regenerate();
+            uiGenerated += pSpawn->Regenerate(fRemove);
     }
     return uiGenerated;
 }
