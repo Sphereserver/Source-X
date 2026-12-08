@@ -506,6 +506,38 @@ void CCSpawn::GenerateChar()
     GenerateChar(GetCharRid());
 }
 
+uint16 CCSpawn::Refill()
+{
+    ADDTOCALLSTACK("CCSpawn::Refill");
+    CItem *pSpawnItem = GetLink();
+    // Champion spawns have their own levels and timing.
+    const bool fChar = pSpawnItem->IsType(IT_SPAWN_CHAR);
+    if (!fChar && !pSpawnItem->IsType(IT_SPAWN_ITEM))
+        return 0;
+    // A stopped spawn (STOP) has no timer: leave it empty.
+    if (!pSpawnItem->IsTopLevel() || !pSpawnItem->IsTimerSet())
+        return 0;
+
+    uint16 uiGenerated = 0;
+    const uint16 uiAmount = GetAmount();
+    uint16 uiCurrent = GetCurrentSpawned();
+    while (uiCurrent < uiAmount)
+    {
+        if (fChar)
+            GenerateChar();
+        else
+            GenerateItem();
+
+        // Stop when nothing was generated (bad spawn, @PreSpawn/@Spawn returning 1, no room to place the char...).
+        const uint16 uiNow = GetCurrentSpawned();
+        if (uiNow <= uiCurrent)
+            break;
+        uiGenerated += (uiNow - uiCurrent);
+        uiCurrent = uiNow;
+    }
+    return uiGenerated;
+}
+
 void CCSpawn::DelObj(const CUID& uid)
 {
     ADDTOCALLSTACK("CCSpawn::DelObj");

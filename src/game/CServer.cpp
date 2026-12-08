@@ -2144,12 +2144,11 @@ log_cont:
 			break;
 
 		case SV_RESPAWN:
-			g_World.RespawnDeadNPCs();
+			g_World.Respawn();
 			break;
 
 		case SV_RESTOCK:
-			// set restock time of all vendors in World.
-			// set the respawn time of all spawns in World.
+			// restock now all the vendors in the World (the spawns are refilled by RESPAWN).
 			g_World.Restock();
 			break;
 

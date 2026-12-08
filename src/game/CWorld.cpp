@@ -716,7 +716,6 @@ CWorld::CWorld() :
 	m_iPrevBuild = 0;
 	m_iLoadVersion = 0;
 	_fSaveNotificationSent = false;
-	_iTimeLastDeadRespawn = 0;
 	_iTimeStartup = 0;
 	_iTimeLastCallUserFunc = 0;
 }
@@ -1683,11 +1682,13 @@ bool CWorld::r_LoadVal( CScript &s )
 	return false;
 }
 
-void CWorld::RespawnDeadNPCs()
+void CWorld::Respawn()
 {
-	ADDTOCALLSTACK("CWorld::RespawnDeadNPCs");
-	// Respawn dead story NPC's
+	ADDTOCALLSTACK("CWorld::Respawn");
+	// Generate what all the spawns in the world are missing.
+	g_Log.Event(LOGL_EVENT, "World Respawn: started.\n");
     g_Serv.SetServerMode(ServMode::RestockAll);
+    size_t uiGenerated = 0;
 	for ( int m = 0; m < MAP_SUPPORTED_QTY; ++m )
 	{
 		if ( !g_MapList.IsMapSupported(m) )
@@ -1699,12 +1700,13 @@ void CWorld::RespawnDeadNPCs()
 
             CSector* pSector = _Sectors.GetSectorByIndexUnchecked(m, s);
 			ASSERT(pSector);
-			pSector->RespawnDeadNPCs();
+			uiGenerated += pSector->Respawn();
 
 			EXC_CATCH;
 		}
 	}
     g_Serv.SetServerMode(ServMode::Run);
+	g_Log.Event(LOGL_EVENT, "World Respawn: done, %" PRIuSIZE_T " objects generated.\n", uiGenerated);
 }
 
 void CWorld::Restock()
@@ -1849,15 +1851,6 @@ void CWorld::_OnTick()
 	}
 
 	// Global (ini) stuff.
-	// Respawn Dead NPCs
-	if (_iTimeLastDeadRespawn <= iCurTime)
-	{
-		EXC_SET_BLOCK("Respawn dead NPCs");
-		// Time to regen all the dead NPC's in the world.
-		_iTimeLastDeadRespawn = iCurTime + (20 * 60 * MSECS_PER_SEC);
-		RespawnDeadNPCs();
-	}
-
 	// f_onserver_timer function.
 	if (_iTimeLastCallUserFunc < iCurTime)
 	{

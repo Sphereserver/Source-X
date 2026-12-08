@@ -4311,3 +4311,8 @@ When setting a property like MORE to the a spell or skill defname, trying to rea
   - If you add `WebIdentity` and set `WebIdentityForce` to 1, it will prohibit any client without web identity to log in
   - If you don't add `WebIdentity`, behavior will stay as it was
   
+
+08-12-2026, DavideRei
+- Changed: RESPAWN (SERV and SECTOR, RESPAWN ALL on a sector for the whole world) refills the spawns: every char and item spawn that is running (not stopped) generates what it's missing, up to its AMOUNT (#1443). It used to resurrect the dead NPCs left in the world, which today are only bonded pets, and they have no home, so it did nothing. The world log shows how many objects were generated.
+    The automatic resurrection of the dead NPCs every 20 minutes was removed too.
+- Fixed: RESTOCK (SERV and SECTOR, RESTOCK ALL on a sector for the whole world) did nothing to the vendors, and it ticked the spawns, but on the spawns that generated the items instead of the spawn items themselves (#1443). The vendors are now restocked at once, as when their restock time expires: sold out items are back and their amounts restored, unless the vendor or its region has TAG.NoRestock. RESTOCK no longer touches the spawns: use RESPAWN.

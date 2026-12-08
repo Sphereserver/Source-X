@@ -151,6 +151,11 @@ public:
     * @brief Complete character generation.
     */
     void GenerateChar();
+    /**
+    * @brief Generate the missing chars/items, up to AMOUNT (RESPAWN). Stopped and champion spawns are skipped.
+    * @return how many objects were generated.
+    */
+    uint16 Refill();
 
     /**
     * @brief Removing one UID in Spawn's m_obj[].
