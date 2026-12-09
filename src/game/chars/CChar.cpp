@@ -1627,9 +1627,6 @@ void CChar::SetID( CREID_TYPE id )
 			DEBUG_ERR(("Setting invalid char ID 0%x\n", id));
 
 		id = (CREID_TYPE)(g_Cfg.ResourceGetIndexType(RES_CHARDEF, "DEFAULTCHAR"));
-		if ( id < CREID_INVALID )
-			id = CREID_MAN;
-
 		pCharDef = CCharBase::FindCharBase(id);
 	}
 
@@ -4942,8 +4939,6 @@ bool CChar::r_Verb( CScript &s, CTextConsole * pSrc ) // Execute command from sc
 			{
 				// Let's make a cage to put the player in
 				ITEMID_TYPE id = (ITEMID_TYPE)(g_Cfg.ResourceGetIndexType( RES_ITEMDEF, "i_multi_cage" ));
-				if ( id < 0 )
-					return false;
 				CItemMulti * pItem = dynamic_cast <CItemMulti*>( CItem::CreateBase( id ));
 				if ( pItem == nullptr )
 					return false;
