@@ -389,10 +389,26 @@ bool CSector::r_Verb( CScript & s, CTextConsole * pSrc )
 			SetWeather(s.HasArgs() ? WEATHER_TYPE(s.GetArgVal()) : WEATHER_RAIN);
 			break;
 		case SEV_RESPAWN:
-			( toupper(s.GetArgRaw()[0]) == 'A' ) ? g_World.RespawnDeadNPCs() : RespawnDeadNPCs();
+		{
+			// RESPAWN [ALL][,1]: ALL for the whole world, 1 to remove what the spawns generated and generate it again.
+			tchar *ppArgs[2];
+			const int iArgs = Str_ParseCmds(s.GetArgStr(), ppArgs, (int)ARRAY_COUNT(ppArgs), ", ");
+			bool fAll = false, fRemove = false;
+			for (int i = 0; i < iArgs; ++i)
+			{
+				if (toupper(ppArgs[i][0]) == 'A')
+					fAll = true;
+				else
+				{
+					lpctstr ptcArg = ppArgs[i];
+					fRemove = (Exp_GetLLVal(ptcArg) != 0);
+				}
+			}
+			fAll ? g_World.Respawn(fRemove) : (void)Respawn(fRemove);
 			break;
+		}
 		case SEV_RESTOCK:	// x
-			// set restock time of all vendors in World, set the respawn time of all spawns in World.
+			// restock now all the vendors in the Sector (or in the World), the spawns are refilled by RESPAWN.
 			( toupper(s.GetArgRaw()[0]) == 'A' ) ? g_World.Restock() : Restock();
 			break;
 		case SEV_SEASON:
@@ -1162,57 +1178,50 @@ void CSector::Close(bool fClosingWorld)
 	//m_RegionLinks.clear();
 }
 
-void CSector::RespawnDeadNPCs()
+size_t CSector::Respawn(bool fRemove)
 {
-	ADDTOCALLSTACK("CSector::RespawnDeadNPCs");
+	ADDTOCALLSTACK("CSector::Respawn");
+	// RESPAWN: the spawns in this sector generate what they are missing, up to their AMOUNT.
+	// With fRemove (RESPAWN 1) they first remove what they generated, so it's all generated again
+	//  (e.g. to apply the changes made to the scripts of chars and items), except what has TAG.NoRespawn.
+	// (It used to resurrect the dead NPCs still in the world, from when story NPCs stayed dead
+	//  waiting for it: today only bonded pets stay dead in the world.)
 	// skip sectors in unsupported maps
     if ( !g_MapList.IsMapSupported(m_BasePointSectUnits.m_map) )
-        return;
+        return 0;
 
-	// Respawn dead NPCs
-    const auto charsActive = m_Chars_Active.GetIterationSafeCont();
-    for (CSObjContRec *pObjRec : charsActive)
-	{
-        CChar* pChar = static_cast <CChar*>(pObjRec);
-		if (!pChar->m_pNPC || !pChar->m_ptHome.IsValidPoint() || !pChar->IsStatFlag(STATF_DEAD))
-			continue;
-
-		// Restock them with npc stuff.
-		pChar->NPC_LoadScript(true);
-
-		// Res them back to their "home".
-        const ushort uiDist = pChar->m_pNPC->m_Home_Dist_Wander;
-		pChar->MoveNear( pChar->m_ptHome, uiDist );
-		pChar->NPC_CreateTrigger(); //Removed from NPC_LoadScript() and triggered after char placement
-		pChar->Spell_Resurrection();
-	}
+    size_t uiGenerated = 0;
+    const auto items = m_Items.GetIterationSafeCont();
+    for (CSObjContRec *pObjRec : items)
+    {
+        CItem *pItem = static_cast<CItem *>(pObjRec);
+        if (pItem->IsDeleted())
+            continue;
+        // The spawn component of this item (GetSpawn() would return the spawn that generated it).
+        CCSpawn *pSpawn = static_cast<CCSpawn *>(pItem->GetComponent(COMP_SPAWN));
+        if (pSpawn)
+            uiGenerated += pSpawn->Regenerate(fRemove);
+    }
+    return uiGenerated;
 }
 
 void CSector::Restock()
 {
     ADDTOCALLSTACK("CSector::Restock");
-    // ARGS: iTime = time in seconds
-    // set restock time of all vendors in Sector.
-    // set the respawn time of all spawns in Sector.
+    // Restock now all the vendors in the Sector: their stock is emptied and filled again
+    //  (as when their restock time expires), unless they or their region have TAG.NoRestock.
+    // The spawns are refilled by RESPAWN.
 
     for (const auto charsActive = m_Chars_Active.GetIterationSafeCont();
         CSObjContRec *pObjRec : charsActive)
     {
 		CChar* pChar = static_cast<CChar*>(pObjRec);
-        if (pChar->m_pNPC)
+        if (pChar->m_pNPC && pChar->NPC_IsVendor())
         {
-            pChar->NPC_Vendor_Restock(true);
-        }
-    }
-
-    for (const auto items = m_Items.GetIterationSafeCont();
-        CSObjContRec *pObjRec : items)
-    {
-        CItem* pItem = static_cast<CItem*>(pObjRec);
-        CCSpawn* pSpawn = pItem->GetSpawn();
-        if (pSpawn)
-        {
-            pSpawn->OnTickComponent();
+            // NPC_Vendor_Restock(true) (RESTOCK on the vendor) ignores TAG.NoRestock, which is respected here:
+            //  expire the restock time instead.
+            pChar->m_pNPC->m_timeRestock = 0;
+            pChar->NPC_Vendor_Restock();
         }
     }
 }
