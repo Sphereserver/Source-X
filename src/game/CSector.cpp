@@ -1218,7 +1218,7 @@ void CSector::Restock()
 		CChar* pChar = static_cast<CChar*>(pObjRec);
         if (pChar->m_pNPC && pChar->NPC_IsVendor())
         {
-            // NPC_Vendor_Restock(true) skips the restock (fForce only refills with fFillStock, without emptying):
+            // NPC_Vendor_Restock(true) (RESTOCK on the vendor) ignores TAG.NoRestock, which is respected here:
             //  expire the restock time instead.
             pChar->m_pNPC->m_timeRestock = 0;
             pChar->NPC_Vendor_Restock();
