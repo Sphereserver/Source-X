@@ -2619,8 +2619,8 @@ do_default:
 				return true;
 			}
 
-		case CHC_FIGHTRANGE: //RANGE is now writable so this is changed to FIGHTRANGE as readable only
-			sVal.FormatVal( Fight_CalcRange( m_uidWeapon.ItemFind() ) );
+		case CHC_FIGHTRANGE: //RANGE is now writable so this is changed to FIGHTRANGE as readable only. Against the current fight target, if any.
+			sVal.FormatVal( Fight_CalcRange( m_uidWeapon.ItemFind(), m_Fight_Targ_UID.CharFind() ) );
 			return true;
 		case CHC_BLOODCOLOR:
 			sVal.FormatHex( _wBloodHue );
