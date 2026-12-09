@@ -4311,3 +4311,5 @@ When setting a property like MORE to the a spell or skill defname, trying to rea
   - If you add `WebIdentity` and set `WebIdentityForce` to 1, it will prohibit any client without web identity to log in
   - If you don't add `WebIdentity`, behavior will stay as it was
   
+09-12-2026, DavideRei
+- Fixed: a UID used by a script (REFx=, ARGO=, UID.x) could find an object of the other kind. The world looks objects up only by the index of the UID, so a UID saved in a tag, a list or a local of an object that was deleted could find another object that later took the same index: a char UID could give an item and vice versa, with ISVALID 1 and "Can't resolve" errors on the properties of the other kind (e.g. FLAGS). Now a char UID only finds a char and an item UID (with the 040000000 bit) only finds an item. A UID of the same kind can still find the object that took the index of a deleted one.
