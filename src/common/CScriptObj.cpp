@@ -1567,8 +1567,11 @@ bool CScriptObj::Execute_FullTrigger(CScript& s, CScriptTriggerArgsPtr const& pS
 	bool fRes = false;
 
 	tchar* piCmd[7];
-	tchar* ptcTmp = Str_GetTemp();
-	Str_CopyLimitNull(ptcTmp, s.GetArgRaw(), Str_TempLength());
+	// Not Str_GetTemp: ptcTmp holds the trigger name, which OnTrigger keeps using (for every EVENTS/TEVENTS section) after
+	//  having run script code that can wrap around the Str_GetTemp ring and overwrite it.
+	TemporaryString tsTmp;
+	tchar* ptcTmp = tsTmp.buffer();
+	Str_CopyLimitNull(ptcTmp, s.GetArgRaw(), tsTmp.capacity());
 	int iArgQty = Str_ParseCmds(ptcTmp, piCmd, ARRAY_COUNT(piCmd), " ,\t");
 
 	CScriptObj* pRef = this;
