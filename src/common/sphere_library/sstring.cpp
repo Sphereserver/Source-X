@@ -1931,14 +1931,34 @@ tchar * Str_UnQuote(tchar * pStr) noexcept
 
 int Str_RegExMatch(const tchar * pPattern, const tchar * pText, tchar * lastError)
 {
+    // Guard against null arguments.
+    if (pPattern == nullptr || pText == nullptr)
+    {
+        if (lastError)
+        {
+            Str_CopyLimitNull(lastError, "Null argument", SCRIPT_MAX_LINE_LEN);
+        }
+        return -1;
+    }
+
     try
     {
-        srell::basic_regex<tchar> expressionformatch(pPattern);
+        // One cache per thread, so no locking is needed. Failed compiles are not cached.
+        static thread_local std::unordered_map<std::basic_string<tchar>, srell::basic_regex<tchar>> cache;
+        constexpr size_t kMaxCachedPatterns = 256;
 
-        if (srell::regex_search(pText, expressionformatch))
-            return 1;
+        auto it = cache.find(pPattern);
+        if (it == cache.end())
+        {
+            // Bound, so dynamic patterns can't grow it forever.
+            if (cache.size() >= kMaxCachedPatterns) {
+                cache.clear();
+            }
+            // May throw exception.
+            it = cache.emplace(pPattern, srell::basic_regex<tchar>(pPattern)).first;
+        }
 
-        return 0;
+        return srell::regex_search(pText, it->second) ? 1 : 0;
     }
     catch (const std::exception &e)
     {
