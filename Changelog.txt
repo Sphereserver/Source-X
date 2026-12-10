@@ -4311,3 +4311,6 @@ When setting a property like MORE to the a spell or skill defname, trying to rea
   - If you add `WebIdentity` and set `WebIdentityForce` to 1, it will prohibit any client without web identity to log in
   - If you don't add `WebIdentity`, behavior will stay as it was
   
+
+10-12-2026, DavideRei
+- Fixed: buying hair or a beard from a vendor equipped it and also put another copy in the backpack.
