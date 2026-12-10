@@ -4316,3 +4316,4 @@ When setting a property like MORE to the a spell or skill defname, trying to rea
 - Fixed: crash when a client sent a book page (packet 0x66) with a line of 4095 characters followed by another line: the read limit of the next line wrapped around and the text was written past the buffer.
 - Fixed: crash when a client sent an equip request (packet 0x13) with a target that is not a char.
 - Fixed: ATTACKER.DELETE <uid> never deleted anything: the UID was used as an index in the attackers list. It deletes the attacker with that UID now (ATTACKER.n.DELETE still takes the index).
+- Fixed: a forced save (SERV.SAVE 1, '#' from the console, SIGHUP, the shutdown) during a background save only finished that one: the sectors it had already written were saved as they were when it wrote them, minutes before, so a restart lost what changed since then. Now the background save is finished and then a new complete save is done.
