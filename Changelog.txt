@@ -4311,3 +4311,6 @@ When setting a property like MORE to the a spell or skill defname, trying to rea
   - If you add `WebIdentity` and set `WebIdentityForce` to 1, it will prohibit any client without web identity to log in
   - If you don't add `WebIdentity`, behavior will stay as it was
   
+
+10-12-2026, DavideRei
+- Fixed: IF and QVAL conditions true or false at random when a function called in the condition used many temporary strings (e.g. a moveto firing @ClientTooltip on the items around): the text of the condition was in a Str_GetTemp buffer that got overwritten while still being parsed. The TRIGGER verb had the same problem with the trigger name.

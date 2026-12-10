@@ -2206,7 +2206,11 @@ bool CExpression::EvaluateConditionalSingle(
     }
 
     ASSERT(len < Str_TempLength());
-    ptcSubexpr = Str_GetTemp();
+    // Don't use Str_GetTemp here: while parsing the subexpression we may call script functions, which can fire many triggers
+    //  (eg. moving a char sends tooltips -> @ClientTooltip on every item around), using enough temp strings to wrap around
+    //  the Str_GetTemp ring and overwrite this buffer while we are still parsing it.
+    auto pSubexprBuf = _pBufs->m_poolExprTextBufs.acquireUnique();
+    ptcSubexpr = pSubexprBuf->data();
     memcpy(ptcSubexpr, ptcParsingStart, len);
     ptcSubexpr[len] = '\0';
 
@@ -2384,7 +2388,10 @@ bool CExpression::EvaluateConditionalQval(
     ASSERT(pContext._pScriptObjI != nullptr);
 
     // Do NOT work on the original arguments, it WILL fuck up the original string!
-    tchar* ptcArgs = Str_GetTemp();
+    // Not using Str_GetTemp: the condition is evaluated (and may run script code) while ppCmds still points inside this buffer,
+    //  so a temp string ring wrap-around would overwrite the return values before we parse them.
+    auto pArgsBuf = _pBufs->m_poolExprTextBufs.acquireUnique();
+    tchar* ptcArgs = pArgsBuf->data();
     Str_CopyLimitNull(ptcArgs, ptcKey, Str_TempLength());
 
     // We only partially evaluated the QVAL parameters (it's a special case), so we need to parse the expressions (still have angular brackets at this stage)
@@ -2399,14 +2406,18 @@ bool CExpression::EvaluateConditionalQval(
 
     // Complete evaluation of the condition
     //  (do that in another string, since it may overwrite the arguments, which are written later in the same string).
-    tchar* ptcTemp = Str_GetTemp();
-    Str_CopyLimitNull(ptcTemp, ppCmds[0], Str_TempLength());
-    ParseScriptText(ptcTemp, pContext, pScriptArgs, pSrc, 0);
-    const bool fCondition = Exp_GetLLVal(ptcTemp);
+    bool fCondition;
+    {
+        auto pCondBuf = _pBufs->m_poolExprTextBufs.acquireUnique();
+        tchar* ptcCond = pCondBuf->data();
+        Str_CopyLimitNull(ptcCond, ppCmds[0], Str_TempLength());
+        ParseScriptText(ptcCond, pContext, pScriptArgs, pSrc, 0);
+        fCondition = Exp_GetLLVal(ptcCond);
+    }
 
     // Get the retval we want
     //	(we might as well work on the transformed original string, since at this point we don't care if we corrupt other arguments)
-    ptcTemp = ppCmds[(fCondition ? 1 : 2)];
+    tchar* ptcTemp = ppCmds[(fCondition ? 1 : 2)];
     ParseScriptText(ptcTemp, pContext, pScriptArgs, pSrc, 0);
 
     refStrVal = ptcTemp;
