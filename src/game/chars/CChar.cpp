@@ -3775,11 +3775,12 @@ bool CChar::r_LoadVal( CScript & s )
             {
                 if ( !m_lastAttackers.empty() )
                 {
-                    int idx = s.GetArgVal();
-                    CChar *pChar = CUID::CharFindFromUID(idx);
+                    // The argument is the UID of the attacker (ATTACKER.n.DELETE takes the index), so delete by char:
+                    //  passing the UID as an index never matched any entry.
+                    CChar *pChar = CUID::CharFindFromUID(s.GetArgDWVal());
                     if (!pChar)
                         return false;
-                    Attacker_Delete(idx, false, ATTACKER_CLEAR_SCRIPT);
+                    Attacker_Delete(pChar, false, ATTACKER_CLEAR_SCRIPT);
                 }
                 return true;
             }
