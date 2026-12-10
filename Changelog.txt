@@ -4321,3 +4321,4 @@ When setting a property like MORE to the a spell or skill defname, trying to rea
 - Fixed: an expression ending with the name of an intrinsic function without parentheses (e.g. <EVAL 5 + RAND>, IF (<ARGN1> == ID)) read and wrote past its end: strchr("( ", c) is true for the terminator too. The name is not taken as an intrinsic function there anymore.
 - Fixed: STRTOKEN returning a single token used it as a format string: a token with '%' (e.g. text said by a player) was changed ("%%" became "%"), and with %s or %n it could crash the server.
 - Fixed: mobtypes.txt with a body id equal to CREID_QTY wrote past the end of the mobtypes table.
+- Fixed: an item spawn with PILE changed its own AMOUNT (the max number of spawned objects) to a random value between 0 and PILE-1 instead of the amount of the generated pile, which was always 1. With 0 the spawn stopped generating forever, and the value was saved. Now the pile gets 1 to PILE.
