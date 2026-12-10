@@ -1036,7 +1036,7 @@ badcmd:
                 if (iValue > count)
                     return false;
                 else if (iValue == iValueEnd)
-                    sVal.Format(ppCmd[iValue - 1]);
+                    sVal = ppCmd[iValue - 1];	// not a format string: the token can hold '%'
                 else
                 {
                     sVal.Add(ppCmd[iValue - 1]);
