@@ -4316,3 +4316,6 @@ When setting a property like MORE to the a spell or skill defname, trying to rea
 - Fixed: crash when a client sent a book page (packet 0x66) with a line of 4095 characters followed by another line: the read limit of the next line wrapped around and the text was written past the buffer.
 - Fixed: crash when a client sent an equip request (packet 0x13) with a target that is not a char.
 - Fixed: ATTACKER.DELETE <uid> never deleted anything: the UID was used as an index in the attackers list. It deletes the attacker with that UID now (ATTACKER.n.DELETE still takes the index).
+- Changed: a melody played badly (Musicianship, Peacemaking, Provocation, Enticement) no longer cancels the skill at once: the skill goes on and fails at its end (@Fail, with its delay), so it can't be retried at once until played well. Interrupting it (war mode, moving, another skill) is a failure. With no instrument the skill is still cancelled at once.
+- Fixed: a negative ACTDIFF after the skill start cancelled the skill only when a @SkillStart or @Start trigger was used somewhere.
+- Fixed: ACTION=<skill> logged "Undefined keyword" when the skill was cancelled at its start.

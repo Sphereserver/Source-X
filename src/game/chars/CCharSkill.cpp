@@ -1790,7 +1790,14 @@ int CChar::Skill_Musicianship( SKTRIG_TYPE stage )
     // Slayer instruments will increase your success chance by 20% when used on the creatures it is meant for;
     // Slayer instruments will decrease your success chance by 20% when used on the creatures from its opposing group
 	if ( stage == SKTRIG_START )
-		return Use_PlayMusic( m_Act_UID.ItemFind(), g_Rand.GetVal(90));	// How difficult? 1-1000. If no instrument, it immediately fails
+	{
+		const int iRet = Use_PlayMusic( m_Act_UID.ItemFind(), g_Rand.GetVal(90));	// How difficult? 1-1000
+		if (iRet == -2)
+			return -SKTRIG_ABORT;	// no instrument: cancelled at once
+		if (iRet < 0)
+			return -SKTRIG_FAIL;	// played badly: the skill goes on and fails at its end
+		return iRet;
+	}
 
 	return 0;
 }
@@ -1834,8 +1841,10 @@ int CChar::Skill_Peacemaking( SKTRIG_TYPE stage )
 
 			// Basic skill check.
 			int iDifficulty = Use_PlayMusic(pInstrument, g_Rand.GetVal(40));
-			if (iDifficulty < 0)	// no instrument or played badly: immediate fail
+			if (iDifficulty == -2)	// no instrument: cancelled at once
 				return -SKTRIG_ABORT;
+			if (iDifficulty < 0)	// played badly: the skill goes on and fails at its end
+				return -SKTRIG_FAIL;
 
 			if ( !iDifficulty )
 				iDifficulty = g_Rand.GetVal(40);	// Depend on evil of the creatures here.
@@ -1960,8 +1969,10 @@ int CChar::Skill_Enticement( SKTRIG_TYPE stage )
             // Slayer instruments will decrease your success chance by 20% when used on the creatures from its opposing group
 
 			int iDifficulty = Use_PlayMusic(pInstrument, g_Rand.GetVal(iBaseDiff));	// How difficult? 1-100 (use RandBell). If no instrument, it immediately fails
-			if (iDifficulty < 0)	// no instrument or played badly: immediate fail
+			if (iDifficulty == -2)	// no instrument: cancelled at once
 				return -SKTRIG_ABORT;
+			if (iDifficulty < 0)	// played badly: the skill goes on and fails at its end
+				return -SKTRIG_FAIL;
 
 			if ( !iDifficulty )
 				iDifficulty = g_Rand.GetVal(40);	// Depend on evil of the creatures here.
@@ -2075,8 +2086,10 @@ int CChar::Skill_Provocation(SKTRIG_TYPE stage)
             // Slayer instruments will decrease your success chance by 20% when used on the creatures from its opposing group
 
 			int iDifficulty = Use_PlayMusic(pInstrument, g_Rand.GetVal(iBaseDiff));	// How difficult? 1-100 (use RandBell). If no instrument, it immediately fails
-			if (iDifficulty < 0)	// no instrument or played badly: immediate fail
+			if (iDifficulty == -2)	// no instrument: cancelled at once
 				return -SKTRIG_ABORT;
+			if (iDifficulty < 0)	// played badly: the skill goes on and fails at its end
+				return -SKTRIG_FAIL;
 
 			if ( !iDifficulty )
 				iDifficulty = pCharProv->Stat_GetAdjusted(STAT_INT);	// Depend on evil of the creature.
@@ -3807,6 +3820,11 @@ void CChar::Skill_Fail( bool fCancel )
 		return;
 	}
 
+	// Bound to fail, and the player knows it already (a melody played badly): interrupting it (war mode, moving,
+	//  another skill) is a failure, else it could be retried at once until the melody is played well.
+	if ( fCancel && (m_Act_Difficulty == -SKTRIG_FAIL) )
+		fCancel = false;
+
 	if ( m_Act_Difficulty > 0 )
 		m_Act_Difficulty = -m_Act_Difficulty;
 
@@ -4525,8 +4543,8 @@ bool CChar::Skill_Start( SKILL_TYPE skill, int iDifficultyIncrease )
 
 		if ( IsTrigUsed(TRIGGER_SKILLSTART) )
 		{
-			//If we are using a combat skill and m_Act_Difficult(actdiff) is < 0 combat will be blocked.
-            if ( (Skill_OnCharTrigger(skill, CTRIG_SkillStart, pScriptArgs) == TRIGRET_RET_TRUE) || (m_Act_Difficulty < 0) )
+			// ACTDIFF < 0: see Skill_IsCancelledAtStart.
+            if ( (Skill_OnCharTrigger(skill, CTRIG_SkillStart, pScriptArgs) == TRIGRET_RET_TRUE) || Skill_IsCancelledAtStart() )
 			{
 				Skill_Cleanup();
 				return false;
@@ -4537,14 +4555,19 @@ bool CChar::Skill_Start( SKILL_TYPE skill, int iDifficultyIncrease )
 
 		if ( IsTrigUsed(TRIGGER_START) )
 		{
-			//If we are using a combat skill and m_Act_Difficulty(actdiff) is < 0 combat will be blocked.
-            if ( (Skill_OnTrigger(skill, SKTRIG_START, pScriptArgs) == TRIGRET_RET_TRUE) || (m_Act_Difficulty < 0) )
+			// ACTDIFF < 0: see Skill_IsCancelledAtStart.
+            if ( (Skill_OnTrigger(skill, SKTRIG_START, pScriptArgs) == TRIGRET_RET_TRUE) || Skill_IsCancelledAtStart() )
 			{
 				Skill_Cleanup();
 				return false;
 			}
             sound = (SOUND_TYPE)(pScriptArgs->m_VarsLocal.GetKeyNum("Sound"));
             anim = (ANIM_TYPE)(pScriptArgs->m_VarsLocal.GetKeyNum("Anim"));
+		}
+		if ( Skill_IsCancelledAtStart() )	// also with no @SkillStart/@Start trigger
+		{
+			Skill_Cleanup();
+			return false;
 		}
         iWaitTime = (int)pScriptArgs->m_iN2;
 	    m_Act_Effect = static_cast<int>(pScriptArgs->m_VarsLocal.GetKeyNum("Effect"));
