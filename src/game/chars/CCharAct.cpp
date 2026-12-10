@@ -298,6 +298,14 @@ void CChar::LayerAdd( CItem * pItem, LAYER_TYPE layer )
 			layer = LAYER_NONE;
 	}
 
+	// If it's equipped on another char, fire @Unequip before removing it from that char.
+	const CItemUnequipGuard unequipGuard(pItem, this);
+	if (unequipGuard.IsItemMoved())
+	{
+		// The script moved or removed it: leave it where it is now.
+		return;
+	}
+
 	CContainer::ContentAddPrivate( pItem );
 	pItem->SetEquipLayer( layer );
 
@@ -392,6 +400,34 @@ void CChar::LayerAdd( CItem * pItem, LAYER_TYPE layer )
 	pItem->Update();
 }
 
+CItemUnequipGuard::CItemUnequipGuard(CItem* pItem, const CSObjCont* pDest) :
+	_pItem(pItem), _fOwner(false), _fItemMoved(false)
+{
+	ADDTOCALLSTACK("CItemUnequipGuard::CItemUnequipGuard");
+	ASSERT(pItem);
+
+	CChar* pChar = dynamic_cast<CChar*>(pItem->GetParent());
+	if ((pChar == nullptr) || (pChar == pDest))
+		return;	// Not equipped, or not leaving the char.
+	if (pItem->IsUnequipping())
+		return;	// Already fired, by an outer guard: we are in its trigger or in the removal right after it.
+	if ((pItem->GetEquipLayer() == LAYER_DRAGGING) || g_Serv.IsLoadingGeneric())
+		return;
+	if (!IsTrigUsed(TRIGGER_UNEQUIP) && !IsTrigUsed(TRIGGER_ITEMUNEQUIP))
+		return;
+
+	_fOwner = true;
+	pItem->SetUnequipping(true);
+	pItem->OnTrigger(ITRIG_UNEQUIP, CScriptParserBufs::GetCScriptTriggerArgsPtr(), pChar);
+	_fItemMoved = (pItem->GetParent() != pChar);
+}
+
+CItemUnequipGuard::~CItemUnequipGuard() noexcept
+{
+	if (_fOwner)
+		_pItem->SetUnequipping(false);
+}
+
 // Unequip the item.
 // This may be a delete etc. It can not FAIL !
 // Removing 'Equip beneficts' from this item
@@ -404,10 +440,14 @@ void CChar::OnRemoveObj( CSObjContRec* pObRec )	// Override this = called when r
 	CItem * pItem = static_cast <CItem*>(pObRec);
 
 	LAYER_TYPE layer = pItem->GetEquipLayer();
-	if (( IsTrigUsed(TRIGGER_UNEQUIP) ) || ( IsTrigUsed(TRIGGER_ITEMUNEQUIP) ))
 	{
-		if ( layer != LAYER_DRAGGING && ! g_Serv.IsLoadingGeneric())
-            pItem->OnTrigger( ITRIG_UNEQUIP, CScriptParserBufs::GetCScriptTriggerArgsPtr(), this );
+		// Fire @Unequip, unless the item is being moved by MoveTo, ContentAdd or LayerAdd, which already fired it.
+		const CItemUnequipGuard unequipGuard(pItem, nullptr);
+		if (unequipGuard.IsItemMoved())
+		{
+			// The trigger already moved (or removed) this item, so it has already been fully unequipped by that nested removal.
+			return;
+		}
 	}
 
 	CContainer::OnRemoveObj( pObRec );
@@ -3067,7 +3107,7 @@ int CChar::ItemPickup(CItem * pItem, word amount)
 
 	// Pick it up.
 	pItem->SetDecayTime(-1);	// Kill any decay timer.
-	CCSpawn * pSpawn = GetSpawn();
+	CCSpawn * pSpawn = pItem->GetSpawn();	// the spawn of the item, not of the char picking it up
 	if (pSpawn)
 		pSpawn->DelObj(pItem->GetUID());
 	LayerAdd( pItem, LAYER_DRAGGING );
@@ -3213,10 +3253,12 @@ bool CChar::ItemBounce( CItem * pItem, bool fDisplayMsg )
         // If i have changed the container via scripts, we shouldn't change item's position again here
         if (pItemContPrev == pItem->GetContainer())
         {
-            pszWhere = g_Cfg.GetDefaultMsg(DEFMSG_MSG_FEET);
-            fDisplayMsg = true;
             pItem->RemoveFromView();
-            pItem->MoveToDecay(GetTopPoint(), iDecayTime);	// drop it on ground
+            if (pItem->MoveToDecay(GetTopPoint(), iDecayTime))	// drop it on ground
+            {
+                pszWhere = g_Cfg.GetDefaultMsg(DEFMSG_MSG_FEET);
+                fDisplayMsg = true;
+            }
         }
 	}
 
@@ -6271,8 +6313,11 @@ bool CChar::OnTickPeriodic()
         if ((pClient->m_timeLastSkillThrowing > 0) && ((iTimeCur - pClient->m_timeLastSkillThrowing) > (2 * MSECS_PER_TENTH)))
         {
             pClient->m_timeLastSkillThrowing = 0;
-            if (pClient->m_pSkillThrowingTarg->IsValidUID())
-                Effect(EFFECT_BOLT, pClient->m_SkillThrowingAnimID, pClient->m_pSkillThrowingTarg, 18, 1, false, pClient->m_SkillThrowingAnimHue, pClient->m_SkillThrowingAnimRender);
+            // The target may have been killed/destroyed by the throw and deleted meanwhile: look it up by UID.
+            const CObjBase* pThrowingTarg = pClient->m_uidSkillThrowingTarg.ObjFind(true);
+            pClient->m_uidSkillThrowingTarg.InitUID();
+            if (pThrowingTarg)
+                Effect(EFFECT_BOLT, pClient->m_SkillThrowingAnimID, pThrowingTarg, 18, 1, false, pClient->m_SkillThrowingAnimHue, pClient->m_SkillThrowingAnimRender);
         }
 
         // Check targeting timeout, if set

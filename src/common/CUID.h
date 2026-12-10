@@ -141,6 +141,8 @@ protected:
 
 public:
     static CObjBase * ObjFindFromUID(dword dwPrivateUID, bool fInvalidateBeingDeleted = false) noexcept;
+    // For UIDs coming from scripts (REFx, ARGO, UID.x): like ObjFindFromUID, but a char UID doesn't find an item and vice versa.
+    static CObjBase * ObjFindFromScriptUID(dword dwPrivateUID) noexcept;
     static CItem * ItemFindFromUID(dword dwPrivateUID, bool fInvalidateBeingDeleted = false) noexcept;
     static CChar * CharFindFromUID(dword dwPrivateUID, bool fInvalidateBeingDeleted = false) noexcept;
 	inline CObjBase* ObjFind(bool fInvalidateBeingDeleted = false) const noexcept {
