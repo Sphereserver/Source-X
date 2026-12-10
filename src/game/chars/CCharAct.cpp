@@ -3067,7 +3067,7 @@ int CChar::ItemPickup(CItem * pItem, word amount)
 
 	// Pick it up.
 	pItem->SetDecayTime(-1);	// Kill any decay timer.
-	CCSpawn * pSpawn = GetSpawn();
+	CCSpawn * pSpawn = pItem->GetSpawn();	// the spawn of the item, not of the char picking it up
 	if (pSpawn)
 		pSpawn->DelObj(pItem->GetUID());
 	LayerAdd( pItem, LAYER_DRAGGING );

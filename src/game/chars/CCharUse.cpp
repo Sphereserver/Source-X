@@ -1612,7 +1612,7 @@ int CChar::Do_Use_Item(CItem *pItem, bool fLink)
 			return false;
 	}
 
-    CCSpawn *pSpawn = GetSpawn();
+    CCSpawn *pSpawn = pItem->GetSpawn();	// the spawn of the item, not of the char using it
 	if (pSpawn)
 		pSpawn->DelObj(pItem->GetUID());    // remove this item from it's spawn when DClicks it
 
