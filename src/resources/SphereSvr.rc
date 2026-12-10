@@ -130,7 +130,7 @@ BEGIN
     CTEXT           "www.menasoft.com",IDC_ABOUT_MENASOFT_LINK,295,24,80,8
     CTEXT           "__________________________________________________________________________________________________________________________",6,6,32,388,8
     LTEXT           "This software makes use of:",7,10,45,100,8
-    LTEXT           "DEELX Regular Expression Engine (v1.2)\nCopyright (C) 2006 RegExLab.com",8,21,60,300,16
+    LTEXT           "SRELL Regular Expression template library (v2026.11)\nBSD-2-Clause Copyright (C) 2012-2026 Nozomu Katoo",8,21,60,300,16
     LTEXT           "libev library (v4.24)\nGeneral Public License v2 (GPLv2) 2007-2013 Marc Alexander Lehmann",9,21,80,300,16
     LTEXT           "MariaDB C Connector (v3.3.21)\nLesser General Public License v2.1 (LGPLv2.1) 2009-2026 MariaDB Foundation",10,21,100,300,16
     LTEXT           "SQLite (v3.49.1)\nGeneral Public License (GPL) 2000-2026",11,21,120,300,16

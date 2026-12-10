@@ -21,7 +21,7 @@
     #endif
 #endif
 
-#include <regex/deelx.h>
+#include <srell/srell.hpp>
 
 #ifdef MSVC_COMPILER
     #pragma warning( pop )
@@ -1935,14 +1935,14 @@ int Str_RegExMatch(const tchar * pPattern, const tchar * pText, tchar * lastErro
 {
     try
     {
-        CRegexp expressionformatch(pPattern, NO_FLAG);
-        MatchResult result = expressionformatch.Match(pText);
-        if (result.IsMatched())
+        srell::basic_regex<tchar> expressionformatch(pPattern);
+
+        if (srell::regex_search(pText, expressionformatch))
             return 1;
 
         return 0;
     }
-    catch (const std::bad_alloc &e)
+    catch (const std::exception &e)
     {
         Str_CopyLimitNull(lastError, e.what(), SCRIPT_MAX_LINE_LEN);
         GetCurrentProfileData().Count(PROFILE_STAT_FAULTS, 1);
