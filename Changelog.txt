@@ -4311,3 +4311,6 @@ When setting a property like MORE to the a spell or skill defname, trying to rea
   - If you add `WebIdentity` and set `WebIdentityForce` to 1, it will prohibit any client without web identity to log in
   - If you don't add `WebIdentity`, behavior will stay as it was
   
+
+10-12-2026, DavideRei
+- Fixed: possible crash after a throwing weapon killed its target: the target was kept as a pointer for the returning anim, sent at a later tick when the char could already be deleted. It is kept as a UID now.

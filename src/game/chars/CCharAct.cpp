@@ -6253,8 +6253,11 @@ bool CChar::OnTickPeriodic()
         if ((pClient->m_timeLastSkillThrowing > 0) && ((iTimeCur - pClient->m_timeLastSkillThrowing) > (2 * MSECS_PER_TENTH)))
         {
             pClient->m_timeLastSkillThrowing = 0;
-            if (pClient->m_pSkillThrowingTarg->IsValidUID())
-                Effect(EFFECT_BOLT, pClient->m_SkillThrowingAnimID, pClient->m_pSkillThrowingTarg, 18, 1, false, pClient->m_SkillThrowingAnimHue, pClient->m_SkillThrowingAnimRender);
+            // The target may have been killed/destroyed by the throw and deleted meanwhile: look it up by UID.
+            const CObjBase* pThrowingTarg = pClient->m_uidSkillThrowingTarg.ObjFind(true);
+            pClient->m_uidSkillThrowingTarg.InitUID();
+            if (pThrowingTarg)
+                Effect(EFFECT_BOLT, pClient->m_SkillThrowingAnimID, pThrowingTarg, 18, 1, false, pClient->m_SkillThrowingAnimHue, pClient->m_SkillThrowingAnimRender);
         }
 
         // Check targeting timeout, if set
