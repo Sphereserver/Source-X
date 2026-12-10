@@ -2018,7 +2018,7 @@ WAR_SWING_TYPE CChar::Fight_Hit( CChar * pCharTarg )
 		if ( m_pClient && (skill == SKILL_THROWING) )		// throwing weapons also have anim of the weapon returning after throw it
 		{
 			m_pClient->m_timeLastSkillThrowing = CWorldGameTime::GetCurrentTime().GetTimeRaw();
-			m_pClient->m_pSkillThrowingTarg = pCharTarg;
+			m_pClient->m_uidSkillThrowingTarg = pCharTarg->GetUID();
 			m_pClient->m_SkillThrowingAnimID = AnimID;
 			m_pClient->m_SkillThrowingAnimHue = AnimHue;
 			m_pClient->m_SkillThrowingAnimRender = AnimRender;
