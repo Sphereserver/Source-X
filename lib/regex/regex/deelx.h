@@ -8,7 +8,7 @@
 //
 // http://www.regexlab.com/deelx/
 //
-// Author: ʷ��ΰ (sswater shi)
+// Author: Ę·ĘŮÎ° (sswater shi)
 // sswater@gmail.com
 //
 // $Revision: 1.1.2.27 $

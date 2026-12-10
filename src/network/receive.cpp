@@ -549,6 +549,12 @@ bool PacketItemEquipReq::onReceive(CNetState* net)
 	client->ClearTargMode(); // done dragging.
 
 	CChar* target = targetSerial.CharFind();
+    if (target == nullptr)
+    {
+        // The client sent a target that is not a char (an item, or 0).
+        client->Event_Item_Drop_Fail(item);
+        return true;
+    }
     bool fSuccess = false;
 
     // Check if player is sending wrong / forged layer.
@@ -1041,6 +1047,10 @@ bool PacketBookPageEdit::onReceive(CNetState* net)
 		// read each line of the page
 		while (lineCount > 0)
 		{
+			// The buffer is full: SCRIPT_MAX_LINE_LEN-1 - len would wrap around (unsigned) and remove the read limit.
+			if (len >= SCRIPT_MAX_LINE_LEN - 1)
+				break;
+
 			len += readStringNullASCII(content + len, SCRIPT_MAX_LINE_LEN-1 - len);
 			if (len >= SCRIPT_MAX_LINE_LEN)
 			{
@@ -1947,7 +1957,17 @@ bool PacketServerSelect::onReceive(CNetState* net)
 
 	uint server = readInt16();
 
-	net->getClient()->Login_Relay(server);
+    CClient* const client = net->getClient();
+    ASSERT(client);
+
+    // Web Identity: the 0xA4 packet itself is validated in PacketSystemInfo, here we only check that it was received.
+    if (g_Cfg.m_fWebIdentityForce && g_Cfg.m_sWebIdentity.IsValid() && !client->m_webIdentity.m_fReceived)
+    {
+        client->addLoginErr(PacketLoginError::BadAuthID);
+        return false;
+    }
+
+    client->Login_Relay(server);
 	return true;
 }
 
@@ -1966,12 +1986,80 @@ PacketSystemInfo::PacketSystemInfo() : Packet(149)
 bool PacketSystemInfo::onReceive(CNetState* net)
 {
 	ADDTOCALLSTACK("PacketSystemInfo::onReceive");
-	UnreferencedParameter(net);
 
-	skip(148);
-	return true;
+    // Not using web identity, skip the whole packet.
+    if (!g_Cfg.m_sWebIdentity.IsValid())
+    {
+        skip(148);
+        return true;
+    }
+
+    // Read packet headers (CUOWEB and version are defined by Classic UO, see https://github.com/ClassicUO/packets)
+    char clientType[7];
+    readStringASCII(clientType, 6, false);
+    const byte version = readByte();
+    if (memcmp(clientType, "CUOWEB", 6) != 0 || version != 1)
+    {
+        // Not a Web Identity packet, skip the rest of the data.
+        skip(141);
+        return true;
+    }
+    // Timestamp.
+    skip(4);
+
+    CClient* const client = net->getClient();
+    ASSERT(client);
+
+    CClient::CWebIdentity& identity = client->m_webIdentity;
+    // Never keep stale data if this packet is received more than once.
+    identity.m_fReceived = false;
+
+    // Remaining size of the packet, a single field can't be longer than this.
+    constexpr uint fieldMaxSize = 137;
+
+    // Reads the next null-terminated field, never consuming more than what is left of the packet.
+    // readStringNullASCII returns the index of the terminator (not the bytes consumed) and needs maxlength + 1 bytes of buffer.
+    uint uiRemaining = fieldMaxSize;
+    char field[fieldMaxSize + 1];
+    const auto readField = [this, &uiRemaining, &field]() -> const char*
+    {
+        const uint uiLen = readStringNullASCII(field, uiRemaining);
+        // +1 if the null terminator was found and consumed.
+        const uint uiConsumed = (uiLen < uiRemaining) ? (uiLen + 1) : uiLen;
+        uiRemaining -= uiConsumed;
+        return field;
+    };
+
+    // The secret goes first. Compare it in constant time, to not leak it through timing.
+    {
+        const char* pszReceived = readField();
+        const char* pszSecret = g_Cfg.m_sWebIdentity.GetBuffer();
+        const size_t uiSecretLen = static_cast<size_t>(g_Cfg.m_sWebIdentity.GetLength());
+        const size_t uiRecvLen = strlen(pszReceived);
+        uint diff = (uiSecretLen != uiRecvLen);
+        for (size_t j = 0; j < uiSecretLen; ++j) {
+            diff |= static_cast<uint>(static_cast<byte>(pszSecret[j])) ^ static_cast<uint>(static_cast<byte>(j < uiRecvLen ? pszReceived[j] : 0));
+        }
+
+        if (diff != 0) {
+            client->addLoginErr(PacketLoginError::BadAuthID);
+            return false;
+        }
+    }
+
+    // Client is validated, populate the web identity data.
+    identity.m_sUserId = readField();
+    identity.m_sConnectingIp = readField();
+    identity.m_sExternalAuthProvider = readField();
+    identity.m_sExternalAuthUsername = readField();
+    identity.m_sExternalAuthId = readField();
+    identity.m_sRole = readField();
+    identity.m_fReceived = true;
+
+    // Skip padding.
+    skip(uiRemaining);
+    return true;
 }
-
 
 /***************************************************************************
  *

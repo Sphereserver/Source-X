@@ -791,6 +791,10 @@ bool CWorld::OpenScriptBackup( CScript & s, lpctstr pszBaseDir, lpctstr pszBaseN
 		return false;
 	}
 
+    // Save files are written in one go and checked through their EOF marker, no need to flush them line by line.
+    s.SetBufferedWrite(1024 * 1024);
+
+
 	return true;
 }
 
@@ -1043,11 +1047,17 @@ bool CWorld::SaveTry( bool fForceImmediate ) // Save world state
 	{
 		// Save is already active !
 		ASSERT( IsSaving() );
-		if ( fForceImmediate )	// finish it now !
-			return SaveForce();
-		else if ( g_Cfg.m_iSaveBackgroundTime )
-			return SaveStage();
-		return false;
+		if ( !fForceImmediate )
+		{
+			if ( g_Cfg.m_iSaveBackgroundTime )
+				return SaveStage();
+			return false;
+		}
+
+		// Forced (SERV.SAVE 1, '#', SIGHUP, the shutdown): finishing the background save only would save the sectors it already
+		//  wrote as they were when it wrote them (minutes before). Finish it now, then start a new complete save below.
+		if ( !SaveForce() )
+			return false;
 	}
 
 	// Start a new save.
@@ -1568,19 +1578,19 @@ bool CWorld::r_GetRef( lpctstr & ptcKey, CScriptObj * & pRef )
 	return false;
 }
 
-enum WC_TYPE
+enum WLDC_TYPE
 {
-    WC_CURTICK,
-	WC_PREVBUILD,
-	WC_SAVECOUNT,
-	WC_TIME,
-    WC_TIMEHIRES,
-	WC_TITLE,
-	WC_VERSION,
-	WC_QTY
+    WLDC_CURTICK,
+	WLDC_PREVBUILD,
+	WLDC_SAVECOUNT,
+	WLDC_TIME,
+    WLDC_TIMEHIRES,
+	WLDC_TITLE,
+	WLDC_VERSION,
+	WLDC_QTY
 };
 
-lpctstr const CWorld::sm_szLoadKeys[WC_QTY+1] =	// static
+lpctstr const CWorld::sm_szLoadKeys[WLDC_QTY+1] =	// static
 {
     "CURTICK",
 	"PREVBUILD",
@@ -1601,25 +1611,25 @@ bool CWorld::r_WriteVal( lpctstr ptcKey, CSString &sVal, CTextConsole * pSrc, bo
 
 	switch ( FindTableSorted( ptcKey, sm_szLoadKeys, ARRAY_COUNT(sm_szLoadKeys)-1 ))
 	{
-        case WC_CURTICK:
+        case WLDC_CURTICK:
             sVal.Format64Val(_GameClock.GetCurrentTick());
             break;
-		case WC_PREVBUILD:
+		case WLDC_PREVBUILD:
 			sVal.FormatVal(m_iPrevBuild);
 			break;
-		case WC_SAVECOUNT:  // "SAVECOUNT"
+		case WLDC_SAVECOUNT:  // "SAVECOUNT"
 			sVal.FormatVal( m_iSaveCountID );
 			break;
-		case WC_TIME:	    // "TIME"
+		case WLDC_TIME:	    // "TIME"
 			sVal.FormatLLVal(_GameClock.GetCurrentTime().GetTimeRaw() / MSECS_PER_TENTH);  // in tenths of second, for backwards compatibility
 			break;
-        case WC_TIMEHIRES:	// "TIMEHIRES"
+        case WLDC_TIMEHIRES:	// "TIMEHIRES"
             sVal.FormatLLVal(_GameClock.GetCurrentTime().GetTimeRaw() );      // in milliseconds
             break;
-		case WC_TITLE:      // "TITLE",
+		case WLDC_TITLE:      // "TITLE",
 			sVal = (SPHERE_TITLE " World Script");
 			break;
-		case WC_VERSION:    // "VERSION"
+		case WLDC_VERSION:    // "VERSION"
 			sVal = SPHERE_VER_ID_STR;
 			break;
 		default:
@@ -1642,13 +1652,13 @@ bool CWorld::r_LoadVal( CScript &s )
 	lpctstr	ptcKey = s.GetKey();
 	switch ( FindTableSorted( ptcKey, sm_szLoadKeys, ARRAY_COUNT(sm_szLoadKeys)-1 ))
 	{
-		case WC_PREVBUILD:
+		case WLDC_PREVBUILD:
 			m_iPrevBuild = s.GetArgVal();
 			break;
-		case WC_SAVECOUNT: // "SAVECOUNT"
+		case WLDC_SAVECOUNT: // "SAVECOUNT"
 			m_iSaveCountID = s.GetArgVal();
 			break;
-		case WC_TIME:	// "TIME"
+		case WLDC_TIME:	// "TIME"
             if (!g_Serv.IsLoadingGeneric())
             {
                 g_Log.EventError("Can't set TIME while server is running.\n");
@@ -1656,7 +1666,7 @@ bool CWorld::r_LoadVal( CScript &s )
             }
 			_GameClock.InitTime( s.GetArgLLVal() * MSECS_PER_SEC);
 			break;
-        case WC_TIMEHIRES:	// "TIMEHIRES"
+        case WLDC_TIMEHIRES:	// "TIMEHIRES"
             if (!g_Serv.IsLoadingGeneric())
             {
                 g_Log.EventError("Can't set TIMEHIRES while server is running.\n");
@@ -1664,7 +1674,7 @@ bool CWorld::r_LoadVal( CScript &s )
             }
             _GameClock.InitTime(s.GetArgLLVal());
             break;
-		case WC_VERSION: // "VERSION"
+		case WLDC_VERSION: // "VERSION"
 			m_iLoadVersion = s.GetArgVal();
 			break;
 		default:

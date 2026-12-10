@@ -78,9 +78,13 @@ void CResourceLink::ScanSection( RES_TYPE restype, bool *pfMultiRegion )
 
     while ( m_pScript->ReadKey(false) )
     {
-        if (pfMultiRegion && m_pScript->IsKey("MULTIREGION"))
+        if (pfMultiRegion && m_pScript->IsKeyHead("MULTIREGION", 11))
         {
-            *pfMultiRegion = true;
+            m_pScript->ParseKeyLate();
+            if (m_pScript->IsKey("MULTIREGION"))
+            {
+                *pfMultiRegion = true;
+            }
         }
         else if ( m_pScript->IsKeyHead( "DEFNAME", 7 ) )
         {

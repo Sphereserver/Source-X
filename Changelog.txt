@@ -4281,5 +4281,49 @@ When setting a property like MORE to the a spell or skill defname, trying to rea
 - Fixed: possible crash when a script in the tick of an object (a @Timer, or a trigger fired by it) deleted that object (REMOVE) or created another one, then collected the garbage (SERV.GARBAGE, or a world save with SAVEGARBAGECOLLECT): the object was destroyed while the code after the script still used it. While the objects tick, the garbage collection now leaves alone the deleted objects, destroyed right after the tick as usual, and the ones not yet placed in the world, checked by the next collection.
 - Fixed: possible crash when a script set the STR of a character being destroyed to 0 (for example in @CombatDelete, where that character is SRC): it was registered again for the periodic ticks, which then used it after it was destroyed.
 
-17-11-2026, nightNR
+02-12-2026, nightNR
+- Changed: outgoing packets now grow their buffer by doubling it, instead of reallocating and copying it every time a few bytes were written past the end. Building a packet used to make one allocation and one full copy every 4 bytes or so: a 1000 item container 5000 allocations, a gump with 16000 characters of texts more than 8000 (about 145 MB copied). The bytes sent are the same.
+- Fixed: crash when a chat channel moderator sent /defaultvoice (also +defaultvoice and -defaultvoice): the message to the channel members has no sender, and looking the missing sender up among the members compared the names with a null pointer. With the default ChatFlags any player can create a channel and moderate it.
+- Fixed: client packets received in small pieces could be corrupted: adding a piece of less than 4 bytes to the data still waiting to be processed also added unwritten bytes after it, which were then read as client data. Mostly seen after pausing the server from the console (r) with clients online: everything they sent during the pause was buffered, and after the resume the server read garbage packets or waited forever for more data, so the clients could not do anything until they reconnected (#1387).
+- Fixed: a negative MODSTR/MODINT/MODDEX (or MODMAXHITS/MODMAXMANA/MODMAXSTAM) bigger than the stat made the stat (or the max) wrap around to about 65535 instead of going down to 0, eg: STR 50 with MODSTR -60 gave STR 65526 and the char got about 65000 max hits. The MOD values are not changed (removing them with the opposite value still gives back the original stat), only the resulting STR/INT/DEX is kept between 1 and 65535 (0 only if the base stat is 0) and MAXHITS/MAXMANA/MAXSTAM between 1 and 65535, so a char never gets 0 max hits and dies. Elves' +20 max mana could overflow too.
+
+02-12-2026, DavideRei
+- Fixed: RESTEST didn't accept an item given by number (RESTEST 1 01034, or a def holding a hex ID): it failed with "Bad resource list id" and returned 0, while RESCOUNT reads a number as an item ID. A bare ID in RESTEST is now an item (#1430).
+    The same for the other resource lists that only take items: CONSUME (chars), CONTCONSUME (containers), RESOURCES of ITEMDEF and CHARDEF, RESOURCES of SPELL (reagents). The lists that mix different types (SKILLMAKE, SKILLTEST, DESIRES, AVERSIONS, RANDGROUP RESOURCES...) are unchanged: there a bare ID is still refused.
+- Fixed: GCC ODR warnings (-Wodr): enums RC_TYPE, SC_TYPE and WC_TYPE were defined with different contents in more files. Renamed the ones in CRegion.cpp (REGC_TYPE, values REGC_*), CSector.cpp (SECC_TYPE, values SECC_*) and CWorld.cpp (WLDC_TYPE, values WLDC_*).    
+- Fixed: chars whose animation has no "die forward" action (DIE2: custom anims marked with AFLAG_CUST_ANI_NO_DIE2 / AFLAG_CUST_MON_NO_DIE2, Shadow Lord) could die or fall asleep forward, and the client couldn't draw their corpse (it disappeared).
+
+07-12-2026, nightNR
+- Fixed: RESYNC didn't load the script files added since the last load: a file or folder added to [RESOURCES] in spheretables.scp, or a new file in the main scripts folder, was indexed but not read, so its definitions were missing until a restart. They are now loaded like at startup. A new file in a folder already listed in [RESOURCES] is still found only when spheretables.scp changed too, because only then the folders are read again.
+
+07-12-2026, DavideRei
+- Fixed: STATF_INDOORS was set only when walking on a tile with the roof flag (e.g. standing on a roof), not when covered (#1036). It's now set when anything is over the head of the char: a roof, an upper floor, a blocking static or the terrain (a char under the ground), as on 0.56d. Standing on a roof doesn't set it anymore. Tiles with the hover flag don't count.
+- Fixed: @RegPeriodic and @CliPeriodic region triggers weren't fired for chars on a ship: their area is the ship region, which has no events. They're now fired on the region under the ship (sea ambient sounds and so on).
+- Fixed: dropping a stackable item on the same item inside a container didn't check the weight limit of that container (and of the containers holding it).
+
+07-12-2026, Vasilas, Mulambo
+- Changed: World save files are written through a 1 MiB stdio buffer. This change speeds up the world save 3-5x times on Linux and 15-20x on Windows.
+
+07-12-2026, Mulambo
+- Fixed: issue when web client sent a web identity packet and Sphere didn't let him log in
+- Added: Classic UO Web Identity packet validation support (#1357): 2 new sphere.ini settings: `WebIdentity` and `WebIdentityForce`:
+  - If you add `WebIdentity` value from your Classic UO Web Management, received WebIdentity will be checked and validated
+  - If you add `WebIdentity` and set `WebIdentityForce` to 1, it will prohibit any client without web identity to log in
+  - If you don't add `WebIdentity`, behavior will stay as it was
+
+10-12-2026, DavideRei
+- Fixed: picking up or double clicking an item of a spawn removed it from the spawn of the char (if any) instead of its own spawn, so the item spawn kept counting it and did not generate again.
+- Fixed: possible crash after a throwing weapon killed its target: the target was kept as a pointer for the returning anim, sent at a later tick when the char could already be deleted. It is kept as a UID now.
+- Fixed: crash when a client sent a book page (packet 0x66) with a line of 4095 characters followed by another line: the read limit of the next line wrapped around and the text was written past the buffer.
+- Fixed: crash when a client sent an equip request (packet 0x13) with a target that is not a char.
+- Fixed: ATTACKER.DELETE <uid> never deleted anything: the UID was used as an index in the attackers list. It deletes the attacker with that UID now (ATTACKER.n.DELETE still takes the index).
+- Fixed: buying hair or a beard from a vendor equipped it and also put another copy in the backpack.
+- Fixed: an expression ending with the name of an intrinsic function without parentheses (e.g. <EVAL 5 + RAND>, IF (<ARGN1> == ID)) read and wrote past its end: strchr("( ", c) is true for the terminator too. The name is not taken as an intrinsic function there anymore.
+- Fixed: STRTOKEN returning a single token used it as a format string: a token with '%' (e.g. text said by a player) was changed ("%%" became "%"), and with %s or %n it could crash the server.
+- Fixed: mobtypes.txt with a body id equal to CREID_QTY wrote past the end of the mobtypes table.
+- Fixed: an item spawn with PILE changed its own AMOUNT (the max number of spawned objects) to a random value between 0 and PILE-1 instead of the amount of the generated pile, which was always 1. With 0 the spawn stopped generating forever, and the value was saved. Now the pile gets 1 to PILE.
+- Fixed: a forced save (SERV.SAVE 1, '#' from the console, SIGHUP, the shutdown) during a background save only finished that one: the sectors it had already written were saved as they were when it wrote them, minutes before, so a restart lost what changed since then. Now the background save is finished and then a new complete save is done.
+- Fixed: chars on a ship and chars in the water, or on two different ships, couldn't see each other (CanSeeLOS): the ship hull is made of impassable pieces. The pieces of the ships the two are on don't block the line of sight anymore, so spells and ranged weapons work between the deck and the water and between the crews of two ships (#470, attacking from a ship still needs COMBAT_ALLOWHITFROMSHIP).
+
+10-12-2026, nightNR
 - Fixed: an item moved again while it was being unequipped (from its own @Unequip trigger) was removed twice: the item bonuses (BONUSSTR, resistances...) were subtracted twice, the item was added twice to the backpack with its weight, and the server asserted on 'pObjRec->GetParent() == this' (#1617). This happened when @Unequip lowered the STR under the item REQSTR (the STR check bounced the same item again, and with scripts using @DropOn_Item @Unequip was fired over and over) or when @Unequip moved or removed the item itself (BOUNCE, CONT=, REMOVE). The same is now handled when an equipped item is put on the ground (DROP, or a bounce of an item that doesn't fit in the backpack, eg. the STR check on an overweight char) and @Unequip moves or removes it: the item is left where the script put it, instead of getting the ground position and a decay timer while being in the container (Debug builds asserted on 'pItem->GetParent() == this').

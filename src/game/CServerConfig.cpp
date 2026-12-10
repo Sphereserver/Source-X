@@ -744,6 +744,8 @@ enum RC_TYPE
 	RC_VERSION,
 	RC_WALKBUFFER,
 	RC_WALKREGEN,
+    RC_WEBIDENTITY,				// m_sWebIdentity
+    RC_WEBIDENTITYFORCE,		// m_fWebIdentityForce
 	RC_WOOLGROWTHTIME,			// m_iWoolGrowthTime
 	RC_WOPCOLOR,
 	RC_WOPFONT,
@@ -1043,7 +1045,9 @@ const CAssocReg CServerConfig::sm_szLoadKeys[RC_QTY + 1]
 	{ "VERSION",				{ ELEM_VOID,	0												}},
 	{ "WALKBUFFER",				{ ELEM_INT,		static_cast<uint>OFFSETOF(CServerConfig,m_iWalkBuffer)			}},
 	{ "WALKREGEN",				{ ELEM_INT,		static_cast<uint>OFFSETOF(CServerConfig,m_iWalkRegen)			}},
-	{ "WOOLGROWTHTIME",			{ ELEM_INT,		static_cast<uint>OFFSETOF(CServerConfig,m_iWoolGrowthTime)		}},
+    { "WEBIDENTITY",			{ ELEM_CSTRING, static_cast<uint>OFFSETOF(CServerConfig,m_sWebIdentity)			}},
+    { "WEBIDENTITYFORCE",		{ ELEM_BOOL, static_cast<uint>OFFSETOF(CServerConfig,m_fWebIdentityForce) }},
+    { "WOOLGROWTHTIME",			{ ELEM_INT,		static_cast<uint>OFFSETOF(CServerConfig,m_iWoolGrowthTime)		}},
 	{ "WOPCOLOR",				{ ELEM_INT,		static_cast<uint>OFFSETOF(CServerConfig,m_iWordsOfPowerColor)	}},
 	{ "WOPFONT",				{ ELEM_INT,		static_cast<uint>OFFSETOF(CServerConfig,m_iWordsOfPowerFont)		}},
 	{ "WOPPLAYER",				{ ELEM_BOOL,	static_cast<uint>OFFSETOF(CServerConfig,m_fWordsOfPowerPlayer)	}},
@@ -4216,8 +4220,7 @@ bool CServerConfig::LoadResourceSection( CScript * pScript, bool fInsertSorted )
 		pNewLink->ScanSection( restype, fItemDefSection ? &fMultiRegion : nullptr );
 		if (fItemDefSection && fMultiRegion)
 		{
-			g_Log.Event(LOGM_INIT|LOGL_WARN, "Deprecated: multi '%s' is defined in an ITEMDEF section. Multi items should be defined as MULTIDEF.\n",
-				pNewLink->GetResourceName());
+			g_Log.EventDeprecated("Multi '%s' is defined in an ITEMDEF section. Multi items should be defined as MULTIDEF.\n", pNewLink->GetResourceName());
 		}
 	}
 	else if ( pNewDef && pVarNum )
@@ -5038,6 +5041,10 @@ bool CServerConfig::Load( bool fResync )
 	// ARGS:
 	//  fResync = just look for changes.
 
+	// Script files already indexed before this (re)load. On resync, files after these are new:
+	//  [RESOURCES] or the script dir listed them only now, so they were never loaded.
+	const size_t uiOldResourceFiles = m_ResourceFiles.size();
+
 	if ( ! fResync )
 	{
 		g_Install.FindInstall();
@@ -5140,8 +5147,17 @@ bool CServerConfig::Load( bool fResync )
             //  Also, is it worth it by a performance cost? It looks like the greatest part of the cpu time is consumed in unique_ptr moving.
             LoadResources( pResFile, true /*false*/ );
         }
+        else if ( j >= uiOldResourceFiles )
+        {
+            // A file added by this resync: load it whole, like at startup.
+            // ReSync() would skip it: opening it in AddResourceFile already stored its size and date,
+            //  so it doesn't look like a first check or a changed file.
+            LoadResources( pResFile, true );
+        }
         else
+        {
 			pResFile->ReSync();
+        }
 
 		g_Serv.PrintPercent( (size_t)(j + 1), count);
 	}

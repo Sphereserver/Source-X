@@ -1378,7 +1378,7 @@ bool CItem::IsStackable( const CItem * pItem ) const
 	return true;
 }
 
-bool CItem::Stack( CItem * pItem )
+bool CItem::Stack( CItem * pItem, bool fCheckOnly )
 {
 	ADDTOCALLSTACK("CItem::Stack");
 	// RETURN:
@@ -1408,6 +1408,9 @@ bool CItem::Stack( CItem * pItem )
 		return false;
 	if ( IsAttr(ATTR_LOCKEDDOWN) != pItem->IsAttr(ATTR_LOCKEDDOWN) )
 		return false;
+
+    if (fCheckOnly)
+        return true;
 
 	const uint destMaxAmount = pItem->GetMaxAmount();
     const word destAmount = pItem->GetAmount();
@@ -3657,7 +3660,7 @@ bool CItem::r_Verb( CScript & s, CTextConsole * pSrc ) // Execute command from s
 				{
 					CContainer * pCont = dynamic_cast<CContainer*>(this);
 					CResourceQtyArray Resources;
-					Resources.Load( s.GetArgStr() );
+					Resources.Load( s.GetArgStr(), RES_ITEMDEF );	// a bare ID is an item, like in RESTEST
 					pCont->ResourceConsume( &Resources, 1, false );
 				}
 			}
