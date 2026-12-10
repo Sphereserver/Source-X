@@ -249,8 +249,9 @@ public:
 
     /*
     * @brief Do the first-level parsing of a script line and eventually replace requested values got by r_WriteVal.
+    * @param uiResponseCap Size of the buffer from pszResponse on (terminator included): a value that doesn't fit is truncated.
     */
-    int ParseScriptText( tchar * pszResponse, CScriptExprContext& refExprContext, CScriptTriggerArgsPtr const& pScriptArgs, CTextConsole * pSrc, int iFlags = 0 );
+    int ParseScriptText( tchar * pszResponse, size_t uiResponseCap, CScriptExprContext& refExprContext, CScriptTriggerArgsPtr const& pScriptArgs, CTextConsole * pSrc, int iFlags = 0 );
 
     [[nodiscard]]
     bool EvaluateConditionalWhole(lptstr ptcExpression, CScriptExprContext& refExprContext, CScriptTriggerArgsPtr const& pScriptArgs, CTextConsole* pSrc);

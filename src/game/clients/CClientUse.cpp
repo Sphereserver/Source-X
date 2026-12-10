@@ -851,7 +851,7 @@ int CClient::Cmd_Skill_Menu_Build( const CResourceID& rid, int iSelect, CMenuIte
 					return 1;
 
                 CMenuItem miTest;
-				if ( !miTest.ParseLine(s.GetArgRaw(), nullptr, m_pChar) )
+				if ( !miTest.ParseLine(s.GetArgRaw(), s.GetKeyBufferCapacityFrom(s.GetArgRaw()), nullptr, m_pChar) )
 				{
 					// remove if the item is invalid.
                     fSkip = true;
@@ -889,7 +889,7 @@ int CClient::Cmd_Skill_Menu_Build( const CResourceID& rid, int iSelect, CMenuIte
 		if ( s.IsKey("TEST") )
 		{
             CScriptExprContext scpContext{._pScriptObjI = m_pChar};
-            CExpression::GetExprParser().ParseScriptText(s.GetArgRaw(), scpContext, CScriptParserBufs::GetCScriptTriggerArgsPtr(), m_pChar);
+            CExpression::GetExprParser().ParseScriptText(s.GetArgRaw(), s.GetKeyBufferCapacityFrom(s.GetArgRaw()), scpContext, CScriptParserBufs::GetCScriptTriggerArgsPtr(), m_pChar);
 			CResourceQtyArray skills(s.GetArgStr());
 			if ( !skills.IsResourceMatchAll(m_pChar) )
 			{
@@ -901,7 +901,7 @@ int CClient::Cmd_Skill_Menu_Build( const CResourceID& rid, int iSelect, CMenuIte
 		if ( s.IsKey("TESTIF") )
 		{
             CScriptExprContext scpContext{._pScriptObjI = m_pChar};
-            CExpression::GetExprParser().ParseScriptText(s.GetArgRaw(), scpContext, CScriptParserBufs::GetCScriptTriggerArgsPtr(), m_pChar);
+            CExpression::GetExprParser().ParseScriptText(s.GetArgRaw(), s.GetKeyBufferCapacityFrom(s.GetArgRaw()), scpContext, CScriptParserBufs::GetCScriptTriggerArgsPtr(), m_pChar);
 			if ( !s.GetArgVal() )
 			{
                 fSkipNeedCleanup = true;

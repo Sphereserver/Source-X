@@ -326,6 +326,18 @@ void CScriptKeyAlloc::_FreeKeyBuffer()
     m_TextBuf.reset();
 }
 
+size_t CScriptKeyAlloc::GetKeyBufferCapacityFrom(const tchar * ptc) const
+{
+	ASSERT(ptc);
+	if (m_TextBuf)
+	{
+		const tchar * ptcBuf = reinterpret_cast<const tchar *>(m_TextBuf.get()->data());
+		if ((ptc >= ptcBuf) && (ptc < ptcBuf + sm_TextBufMaxSize))
+			return sm_TextBufMaxSize - size_t(ptc - ptcBuf);
+	}
+	return strlen(ptc) + 1;
+}
+
 tchar * CScriptKeyAlloc::GetKeyBuffer()
 {
 	// Get the buffer the key is in.
