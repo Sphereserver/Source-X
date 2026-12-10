@@ -4311,3 +4311,7 @@ When setting a property like MORE to the a spell or skill defname, trying to rea
   - If you add `WebIdentity` and set `WebIdentityForce` to 1, it will prohibit any client without web identity to log in
   - If you don't add `WebIdentity`, behavior will stay as it was
   
+
+10-12-2026, DavideRei
+- Fixed: crash when a client sent a book page (packet 0x66) with a line of 4095 characters followed by another line: the read limit of the next line wrapped around and the text was written past the buffer.
+- Fixed: crash when a client sent an equip request (packet 0x13) with a target that is not a char.
