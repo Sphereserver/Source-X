@@ -891,7 +891,7 @@ bool PacketMapEdit::onReceive(CNetState* net)
 	{
 		case MAP_ADD: // add pin
 		{
-			if (map->m_Pins.size() > CItemMap::MAX_PINS)
+			if (map->m_Pins.size() >= CItemMap::MAX_PINS)
 				return true;
 
 			CMapPinRec mapPin(x, y);
@@ -900,8 +900,14 @@ bool PacketMapEdit::onReceive(CNetState* net)
 
 		case MAP_INSERT: // insert between 2 pins
 		{
-			if (map->m_Pins.size() > CItemMap::MAX_PINS)
+			if (map->m_Pins.size() >= CItemMap::MAX_PINS)
 				return true;
+			// The index comes from the client: past the end, the insert wrote outside the vector.
+			if (pin > map->m_Pins.size())
+			{
+				client->SysMessage("That's strange... (bad pin)");
+				return true;
+			}
 
 			CMapPinRec mapPin(x, y);
 			map->m_Pins.insert(pin, mapPin);
