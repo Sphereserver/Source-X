@@ -1,0 +1,98 @@
+// =============================================================================
+// pr_test_ldb_backup.scp  -  LDB.EXPORTDB/IMPORTDB with the LDB closed, and a failed export leaving the file open
+//
+// USE ON A TEST SHARD ONLY. Needs OF_FileCommands (OptionFlags 080). It closes the LDB and connects it again after.
+//
+// AUTOMATED (as a GM, anywhere):
+//     .pt_run_all
+//   The tests marked [BUG] should FAIL where the bug exists and PASS with the fix.
+//   The [SANITY] ones pass on both.
+//
+// ExportDB/ImportDB didn't check that the database is open: with the LDB closed (never connected, or after
+// LDB.CLOSE) they called sqlite3_backup_init with a null connection, and the server crashed. Where the bug exists
+// the test stops there, with no DONE line.
+//
+// When sqlite3_backup_step failed, sqlite3_backup_finish wasn't called: the backup stayed allocated and the
+// destination database couldn't be closed (sqlite3_close returns SQLITE_BUSY). Scripts can't see that (SQLite opens
+// its files with sharing that allows deleting them), so the export over a file that isn't a database is only a
+// [SANITY] test: it must fail cleanly and leave the file deletable.
+// =============================================================================
+
+[FUNCTION PT_ASSERT]
+// usage: PT_ASSERT <test_name_no_spaces>,<0|1>
+IF (<ARGV[1]>)
+    VAR.PT_PASS=<EVAL <VAR.PT_PASS>+1>
+    SERV.LOG [PT] PASS: <ARGV[0]>
+    SRC.SYSMESSAGE PASS: <ARGV[0]>
+ELSE
+    VAR.PT_FAIL=<EVAL <VAR.PT_FAIL>+1>
+    SERV.LOG [PT] **FAIL**: <ARGV[0]>
+    SRC.SYSMESSAGE FAIL: <ARGV[0]>
+ENDIF
+
+[FUNCTION PT_RUN_ALL]
+VAR.PT_PASS=0
+VAR.PT_FAIL=0
+VAR.PT_SKIPPED=0
+LOCAL.LDBFILE=<LDB.FILENAME>
+LOCAL.LDBWASOPEN=<LDB.CONNECTED>
+SERV.LOG [PT] ---- MDB.EXPORTDB over a file that isn't a database ----
+PT_LDB_EXPORT_NOTADB
+SERV.LOG [PT] ---- LDB.EXPORTDB and LDB.IMPORTDB with the LDB closed ----
+PT_LDB_CLOSED
+IF (<dLOCAL.LDBWASOPEN>)
+    LDB.CONNECT <LOCAL.LDBFILE>
+ENDIF
+SERV.LOG [PT] DONE: pass=<VAR.PT_PASS> fail=<VAR.PT_FAIL> skipped=<VAR.PT_SKIPPED>
+SRC.SYSMESSAGE DONE: pass=<VAR.PT_PASS> fail=<VAR.PT_FAIL> skipped=<VAR.PT_SKIPPED>
+
+[FUNCTION PT_WRITE_NOTADB]
+// usage: PT_WRITE_NOTADB <file>: a text file, not a database
+FILE.CLOSE
+FILE.MODE.SETDEFAULT
+FILE.MODE.CREATE 1
+// OPEN is a read: <FILE.OPEN name> returns 1 when opened
+LOCAL.OPENED=<FILE.OPEN <ARGS>>
+FOR 0 40
+    FILE.WRITELINE This is a text file, it is not an SQLite database at all.
+ENDFOR
+FILE.CLOSE
+
+// -----------------------------------------------------------------------------
+// [SANITY] a text file can be written and deleted
+// [SANITY] after a failed MDB.EXPORTDB over it, the file can be deleted
+// -----------------------------------------------------------------------------
+[FUNCTION PT_LDB_EXPORT_NOTADB]
+PT_WRITE_NOTADB pt_ldb_sanity.txt
+LOCAL.OK=0
+IF (<FILE.FILEEXIST pt_ldb_sanity.txt>)
+    FILE.DELETEFILE pt_ldb_sanity.txt
+    IF (!<FILE.FILEEXIST pt_ldb_sanity.txt>)
+        LOCAL.OK=1
+    ENDIF
+ENDIF
+PT_ASSERT ldb_sanity_text_file_deleted,<dLOCAL.OK>
+
+// MDB, the database in memory: it's always open.
+PT_WRITE_NOTADB pt_ldb_notadb.db
+MDB.EXECUTE CREATE TABLE IF NOT EXISTS pt_ldb_backup (a INTEGER)
+MDB.EXECUTE INSERT INTO pt_ldb_backup VALUES (1)
+MDB.EXPORTDB pt_ldb_notadb.db
+FILE.DELETEFILE pt_ldb_notadb.db
+LOCAL.EXISTS=<FILE.FILEEXIST pt_ldb_notadb.db>
+SERV.LOG [PT] after the failed export the file still exists: <dLOCAL.EXISTS>
+PT_ASSERT ldb_export_failed_file_released,<EVAL !<dLOCAL.EXISTS>>
+MDB.EXECUTE DROP TABLE IF EXISTS pt_ldb_backup
+
+
+// -----------------------------------------------------------------------------
+// [BUG] LDB.EXPORTDB and LDB.IMPORTDB with the LDB closed don't crash (and write no file)
+// -----------------------------------------------------------------------------
+[FUNCTION PT_LDB_CLOSED]
+LDB.CLOSE
+FILE.DELETEFILE pt_ldb_closed.db
+LDB.EXPORTDB pt_ldb_closed.db
+LDB.IMPORTDB pt_ldb_closed.db
+LOCAL.EXISTS=<FILE.FILEEXIST pt_ldb_closed.db>
+FILE.DELETEFILE pt_ldb_closed.db
+PT_ASSERT ldb_closed_export_import_no_crash,<EVAL !<dLOCAL.EXISTS>>
