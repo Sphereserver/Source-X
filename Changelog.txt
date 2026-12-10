@@ -4316,3 +4316,6 @@ When setting a property like MORE to the a spell or skill defname, trying to rea
 - Fixed: crash when a client sent a book page (packet 0x66) with a line of 4095 characters followed by another line: the read limit of the next line wrapped around and the text was written past the buffer.
 - Fixed: crash when a client sent an equip request (packet 0x13) with a target that is not a char.
 - Fixed: ATTACKER.DELETE <uid> never deleted anything: the UID was used as an index in the attackers list. It deletes the attacker with that UID now (ATTACKER.n.DELETE still takes the index).
+- Fixed: an expression ending with the name of an intrinsic function without parentheses (e.g. <EVAL 5 + RAND>, IF (<ARGN1> == ID)) read and wrote past its end: strchr("( ", c) is true for the terminator too. The name is not taken as an intrinsic function there anymore.
+- Fixed: STRTOKEN returning a single token used it as a format string: a token with '%' (e.g. text said by a player) was changed ("%%" became "%"), and with %s or %n it could crash the server.
+- Fixed: mobtypes.txt with a body id equal to CREID_QTY wrote past the end of the mobtypes table.
