@@ -1442,6 +1442,7 @@ bool CScriptObj::r_Verb( CScript & s, CTextConsole * pSrc ) // Execute command f
 				pChar->_iCreatedResScriptIdx = s.m_iResourceFileIndex;
 				pChar->_iCreatedResScriptLine = s.m_iLineNum;
 
+	            g_World.m_uidNew.SetObjUID(pChar->GetUID());	// before ACT: it's the summoned char
 	            if (this != &g_Serv)
 	            {
 	                pCharSrc = pSrc->GetChar();

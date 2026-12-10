@@ -1326,7 +1326,10 @@ int64 CExpression::GetValMath(int64 iVal, lpctstr & refStrExpr )
 				g_Log.EventError("Evaluating math: Divide by 0\n");
 				break;
 			}
-            iVal /= iValSecond;
+            if (iValSecond == -1)
+                iVal = (llong)(0 - (ullong)iVal);	// INT64_MIN / -1 overflows (CPU exception): negate in unsigned, it wraps
+            else
+                iVal /= iValSecond;
 			break;
 
 		case '%':
@@ -1337,7 +1340,10 @@ int64 CExpression::GetValMath(int64 iVal, lpctstr & refStrExpr )
 				g_Log.EventError("Evaluating math: Modulo 0\n");
 				break;
 			}
-            iVal %= iValSecond;
+            if (iValSecond == -1)
+                iVal = 0;	// INT64_MIN % -1 overflows (CPU exception), and x % -1 is always 0
+            else
+                iVal %= iValSecond;
 			break;
 
 		case '^':
@@ -1358,7 +1364,13 @@ int64 CExpression::GetValMath(int64 iVal, lpctstr & refStrExpr )
 			{
                 ++refStrExpr;
                 iValSecond = GetVal(refStrExpr);
-                iVal >>= iValSecond;
+                if ((iValSecond < 0) || (iValSecond > 63))
+                {
+                    g_Log.EventError("Evaluating math: shift by %" PRId64 " (valid: 0-63)\n", (int64)iValSecond);
+                    iVal = 0;
+                }
+                else
+                    iVal >>= iValSecond;
 			}
 			else
 			{
@@ -1379,7 +1391,13 @@ int64 CExpression::GetValMath(int64 iVal, lpctstr & refStrExpr )
 			{
                 ++refStrExpr;
                 iValSecond = GetVal(refStrExpr);
-                iVal <<= iValSecond;
+                if ((iValSecond < 0) || (iValSecond > 63))
+                {
+                    g_Log.EventError("Evaluating math: shift by %" PRId64 " (valid: 0-63)\n", (int64)iValSecond);
+                    iVal = 0;
+                }
+                else
+                    iVal = (llong)((ullong)iVal << iValSecond);	// in unsigned: shifting a negative value left is undefined
 			}
 			else
 			{
@@ -1886,11 +1904,13 @@ static int GetRangeArgsPos(lpctstr & pExpr, lpctstr (&pArgPos)[kiRangeMaxArgs][2
 		if ( pExpr[0] == ',' )
 			++pExpr;	// ignore
 
-		if (++iQty >= kiRangeMaxArgs)
+		// Checked before counting this argument: the last one fits (kiRangeMaxArgs args, e.g. 48 value-weight couples).
+		if (iQty >= kiRangeMaxArgs)
 		{
 			g_Log.EventWarn("Exceeded maximum allowed number of arguments in a range (%d). Parsing HALTED.\n", kiRangeMaxArgs);
 			return iQty;
 		}
+		++iQty;
 
 		GETNONWHITESPACE(pExpr);
 		pArgPos[iQty-1][0] = pExpr;		// Position of the first character of the argument
@@ -1902,7 +1922,10 @@ static int GetRangeArgsPos(lpctstr & pExpr, lpctstr (&pArgPos)[kiRangeMaxArgs][2
 			{
 				++pExpr;
 				if (pExpr[0] == '\0')
+				{
+					pArgPos[iQty-1][1] = pExpr;	// not closed: it ends with the string, so that its length is valid
 					goto end_w_error;
+				}
 				else if (pExpr[0] == '{')
 					++iSubRanges;
 				else if (pExpr[0] == '}')
@@ -2098,7 +2121,7 @@ CSString CExpression::GetRangeString(lpctstr & refStrExpr)
     {
 		ASSERT(pElementsStart[0] != nullptr);
         const int iToParseLen = int(size_t(pElementsStart[0][1] - pElementsStart[0][0]));
-        return CSString(pElementsStart[0][0], iToParseLen - 1);
+        return CSString(pElementsStart[0][0], iToParseLen);	// the end is the char after the value: not - 1
     }
 
     // I guess weighted values
@@ -2118,7 +2141,9 @@ CSString CExpression::GetRangeString(lpctstr & refStrExpr)
 		//	break;	// Shouldn't really happen...
 
         // Copy the weight element in a new string
-        const size_t iToParseLen = size_t(pElementsStart[i][1] - pElementsStart[i][0]);
+        const size_t iToParseLen = std::min(
+            size_t(THREAD_STRING_LENGTH-1),
+            size_t(pElementsStart[i][1] - pElementsStart[i][0]));
         memcpy((void*)pToParse, pElementsStart[i][0], iToParseLen * sizeof(tchar));
         pToParse[iToParseLen] = '\0';
         lptstr pToParseCasted = reinterpret_cast<lptstr>(pToParse);

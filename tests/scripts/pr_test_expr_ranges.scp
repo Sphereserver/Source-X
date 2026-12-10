@@ -1,0 +1,123 @@
+// =============================================================================
+// pr_test_expr_ranges.scp  -  random ranges, EVAL division/modulo by -1 and shifts, NEWSUMMON's ACT
+//
+// USE ON A TEST SHARD ONLY.
+//
+// AUTOMATED (as a GM, anywhere):
+//     .pt_run_all
+//   The tests marked [BUG] should FAIL where the bug exists and PASS with the fix.
+//   The [SANITY] ones pass on both.
+//
+// - STRRANDRANGE with a single value lost its last char ("abc" -> "ab").
+// - A random range of 48 value-weight couples (96 arguments, the max) lost the last couple.
+// - A random range with a sub-range '{' not closed left the end of the argument unset: GetRangeNumber read past
+//   the string, GetRangeString copied with no limit on a stack buffer. Now it ends with the string ([SANITY]: no
+//   crash).
+// - <EVAL 08000000000000000 / -1> (INT64_MIN / -1) raised a CPU exception (crash; SIGFPE on Linux), as % -1.
+//   A shift by a negative amount or by 64 or more was undefined: now it's an error and gives 0.
+//   ON A BUILD WITH THE BUG THE DIVISION CRASHES THE SERVER.
+// - NEWSUMMON set ACT of the source before NEW: ACT was the object created before, not the summoned char.
+// A rat is summoned and a gold coin created at the GM position, and removed at the end.
+// =============================================================================
+
+[FUNCTION PT_ASSERT]
+// usage: PT_ASSERT <test_name_no_spaces>,<0|1>
+IF (<ARGV[1]>)
+    VAR.PT_PASS=<EVAL <VAR.PT_PASS>+1>
+    SERV.LOG [PT] PASS: <ARGV[0]>
+    SRC.SYSMESSAGE PASS: <ARGV[0]>
+ELSE
+    VAR.PT_FAIL=<EVAL <VAR.PT_FAIL>+1>
+    SERV.LOG [PT] **FAIL**: <ARGV[0]>
+    SRC.SYSMESSAGE FAIL: <ARGV[0]>
+ENDIF
+
+[FUNCTION PT_RUN_ALL]
+VAR.PT_PASS=0
+VAR.PT_FAIL=0
+VAR.PT_SKIPPED=0
+SERV.LOG [PT] ---- Random ranges ----
+PT_RANGES
+SERV.LOG [PT] ---- EVAL division/modulo by -1, shifts ----
+PT_EVAL_OPS
+SERV.LOG [PT] ---- NEWSUMMON sets ACT to the summoned char ----
+PT_NEWSUMMON_ACT
+SERV.LOG [PT] ---- Cases that crash a build with the bugs (last) ----
+PT_CRASH_CASES
+SERV.LOG [PT] DONE: pass=<VAR.PT_PASS> fail=<VAR.PT_FAIL> skipped=<VAR.PT_SKIPPED>
+SRC.SYSMESSAGE DONE: pass=<VAR.PT_PASS> fail=<VAR.PT_FAIL> skipped=<VAR.PT_SKIPPED>
+
+
+// -----------------------------------------------------------------------------
+// [BUG] STRRANDRANGE with one value returns it whole
+// [BUG] the 48th couple of a 48 couples range is picked (weight 1000000 against 47 x 1)
+// -----------------------------------------------------------------------------
+[FUNCTION PT_RANGES]
+LOCAL.ONE=<STRRANDRANGE abc>
+SERV.LOG [PT] STRRANDRANGE abc = '<LOCAL.ONE>'
+LOCAL.OK=0
+IF (STRCMP(<LOCAL.ONE>,abc) == 0)
+    LOCAL.OK=1
+ENDIF
+PT_ASSERT range_single_value_whole,<dLOCAL.OK>
+
+LOCAL.LIST=
+FOR 47
+    LOCAL.LIST=<LOCAL.LIST>x,1,
+ENDFOR
+LOCAL.LIST=<LOCAL.LIST>y,1000000
+LOCAL.PICK=<STRRANDRANGE <LOCAL.LIST>>
+SERV.LOG [PT] 48 couples, picked '<LOCAL.PICK>'
+LOCAL.OK=0
+IF (STRCMP(<LOCAL.PICK>,y) == 0)
+    LOCAL.OK=1
+ENDIF
+PT_ASSERT range_48th_couple_kept,<dLOCAL.OK>
+
+
+
+// -----------------------------------------------------------------------------
+// [SANITY] 1 << 3 = 8, 7 / -1 = -7
+// [BUG] shifts by -1 and by 64 give 0
+// -----------------------------------------------------------------------------
+[FUNCTION PT_EVAL_OPS]
+PT_ASSERT eval_sanity_shift,<EVAL (1 << 3) == 8>
+PT_ASSERT eval_sanity_div_minus_one,<EVAL (7 / -1) == -7>
+// IF and not <EVAL>: '>' closes an <EVAL>.
+LOCAL.OK=0
+IF (((1 << 64) == 0) && ((16 >> -1) == 0))
+    LOCAL.OK=1
+ENDIF
+PT_ASSERT eval_shift_out_of_range_zero,<dLOCAL.OK>
+
+
+// -----------------------------------------------------------------------------
+// [SANITY] NEWSUMMON creates a char (NEW)
+// [BUG] ACT of the source is the summoned char, not the coin created before
+// -----------------------------------------------------------------------------
+[FUNCTION PT_NEWSUMMON_ACT]
+SERV.NEWITEM i_gold
+REF2=<NEW>
+REF2.P=<P>
+NEWSUMMON c_rat,60
+REF1=<NEW>
+SERV.LOG [PT] coin <REF2.UID>, summoned <REF1.UID>, ACT <ACT>
+PT_ASSERT newsummon_sanity_char,<EVAL (<REF1.ISCHAR> == 1)>
+PT_ASSERT newsummon_act_is_summoned,<EVAL <ACT> == <REF1.UID>>
+REF1.REMOVE
+REF2.REMOVE
+
+
+// -----------------------------------------------------------------------------
+// Last, as they crash a build with the bugs.
+// [SANITY] a range with a sub-range not closed doesn't crash
+// [BUG] INT64_MIN / -1 wraps to INT64_MIN, INT64_MIN % -1 = 0 (no crash)
+// -----------------------------------------------------------------------------
+[FUNCTION PT_CRASH_CASES]
+LOCAL.V=<EVAL {1 2 {3 4>
+LOCAL.S=<STRRANDRANGE a 1 b {1>
+PT_ASSERT range_sanity_unclosed_no_crash,1
+// Compared in the same expression (INT64_MIN stored in a LOCAL doesn't read back as it is).
+SERV.LOG [PT] INT64_MIN / -1 = <EVAL 08000000000000000 / -1>, % -1 = <EVAL 08000000000000000 % -1>
+PT_ASSERT eval_int64_min_div_minus_one,<EVAL (08000000000000000 / -1) == 08000000000000000>
+PT_ASSERT eval_int64_min_mod_minus_one,<EVAL (08000000000000000 % -1) == 0>

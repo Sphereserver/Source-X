@@ -4316,3 +4316,9 @@ When setting a property like MORE to the a spell or skill defname, trying to rea
 - Fixed: crash when a client sent a book page (packet 0x66) with a line of 4095 characters followed by another line: the read limit of the next line wrapped around and the text was written past the buffer.
 - Fixed: crash when a client sent an equip request (packet 0x13) with a target that is not a char.
 - Fixed: ATTACKER.DELETE <uid> never deleted anything: the UID was used as an index in the attackers list. It deletes the attacker with that UID now (ATTACKER.n.DELETE still takes the index).
+- Fixed: a random range with a sub-range '{' not closed read past the end of the string (possible crash): the argument ends with the string.
+- Fixed: STRRANDRANGE with a single value lost its last char, and a random range of 48 value-weight couples (the max) lost the last couple.
+- Fixed: EVAL INT64_MIN / -1 and INT64_MIN % -1 crashed the server (CPU exception, SIGFPE on Linux). A shift by a negative amount or by 64 or more is now an error and gives 0.
+- Fixed: Strangle divided by the adjusted DEX (crash when 0) and didn't depend on the stamina: it uses 3 - (stamina / max stamina x 2).
+- Fixed: @SpellSelect changing the spell (ARGN1) kept the definition of the old spell for the following checks.
+- Fixed: NEWSUMMON set ACT of the source before NEW: ACT was the previously created object, not the summoned char.
