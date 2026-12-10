@@ -827,7 +827,8 @@ int64 CExpression::GetSingle(lpctstr & refStrExpr)
 		if ( iIntrinsic >= 0 )
 		{
 			size_t iLen = strlen(sm_IntrinsicFunctions[iIntrinsic]);
-            if ( strchr("( ", refStrExpr[iLen]) )
+            // strchr finds the terminator too: an intrinsic name at the end of the expression must not skip past it.
+            if ( (refStrExpr[iLen] != '\0') && strchr("( ", refStrExpr[iLen]) )
 			{
                 refStrExpr += (iLen + 1);
 				tchar * pszArgsNext;
