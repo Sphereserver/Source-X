@@ -549,6 +549,12 @@ bool PacketItemEquipReq::onReceive(CNetState* net)
 	client->ClearTargMode(); // done dragging.
 
 	CChar* target = targetSerial.CharFind();
+    if (target == nullptr)
+    {
+        // The client sent a target that is not a char (an item, or 0).
+        client->Event_Item_Drop_Fail(item);
+        return true;
+    }
     bool fSuccess = false;
 
     // Check if player is sending wrong / forged layer.
@@ -1041,6 +1047,10 @@ bool PacketBookPageEdit::onReceive(CNetState* net)
 		// read each line of the page
 		while (lineCount > 0)
 		{
+			// The buffer is full: SCRIPT_MAX_LINE_LEN-1 - len would wrap around (unsigned) and remove the read limit.
+			if (len >= SCRIPT_MAX_LINE_LEN - 1)
+				break;
+
 			len += readStringNullASCII(content + len, SCRIPT_MAX_LINE_LEN-1 - len);
 			if (len >= SCRIPT_MAX_LINE_LEN)
 			{

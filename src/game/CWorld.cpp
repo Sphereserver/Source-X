@@ -1047,11 +1047,17 @@ bool CWorld::SaveTry( bool fForceImmediate ) // Save world state
 	{
 		// Save is already active !
 		ASSERT( IsSaving() );
-		if ( fForceImmediate )	// finish it now !
-			return SaveForce();
-		else if ( g_Cfg.m_iSaveBackgroundTime )
-			return SaveStage();
-		return false;
+		if ( !fForceImmediate )
+		{
+			if ( g_Cfg.m_iSaveBackgroundTime )
+				return SaveStage();
+			return false;
+		}
+
+		// Forced (SERV.SAVE 1, '#', SIGHUP, the shutdown): finishing the background save only would save the sectors it already
+		//  wrote as they were when it wrote them (minutes before). Finish it now, then start a new complete save below.
+		if ( !SaveForce() )
+			return false;
 	}
 
 	// Start a new save.
