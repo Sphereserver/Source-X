@@ -4310,7 +4310,9 @@ When setting a property like MORE to the a spell or skill defname, trying to rea
   - If you add `WebIdentity` value from your Classic UO Web Management, received WebIdentity will be checked and validated
   - If you add `WebIdentity` and set `WebIdentityForce` to 1, it will prohibit any client without web identity to log in
   - If you don't add `WebIdentity`, behavior will stay as it was
-  
 
 10-12-2026, DavideRei
 - Fixed: possible crash after a throwing weapon killed its target: the target was kept as a pointer for the returning anim, sent at a later tick when the char could already be deleted. It is kept as a UID now.
+- Fixed: crash when a client sent a book page (packet 0x66) with a line of 4095 characters followed by another line: the read limit of the next line wrapped around and the text was written past the buffer.
+- Fixed: crash when a client sent an equip request (packet 0x13) with a target that is not a char.
+- Fixed: ATTACKER.DELETE <uid> never deleted anything: the UID was used as an index in the attackers list. It deletes the attacker with that UID now (ATTACKER.n.DELETE still takes the index).
