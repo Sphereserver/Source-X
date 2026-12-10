@@ -14,6 +14,9 @@
     #pragma GCC diagnostic ignored "-Wpragmas"
     #pragma GCC diagnostic ignored "-Wshadow"
     #pragma GCC diagnostic ignored "-Wzero-as-null-pointer-constant"
+    #if defined(__clang__)
+        #pragma GCC diagnostic ignored "-Wweak-vtables"
+    #endif
 #endif
 
 #include <srell/srell.hpp>
