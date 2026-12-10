@@ -333,7 +333,7 @@ void CCSpawn::GenerateItem()
         ASSERT(pItemDef);
         if (pItemDef->IsStackableType())
         {
-            SetAmount((uint16)g_Rand.GetVal(iAmountPile));
+            pItem->SetAmount((word)(g_Rand.GetVal(iAmountPile) + 1));	// the pile, not the spawn's AMOUNT
         }
     }
 
