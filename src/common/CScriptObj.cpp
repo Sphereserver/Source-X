@@ -1849,9 +1849,9 @@ TRIGRET_TYPE CScriptObj::OnTriggerLoopGeneric(CScript& s, int iType, CScriptTrig
 			tchar* ptcCond = tsConditionBuf.buffer();
 			Str_CopyLimitNull(ptcCond, tsOrig.buffer(), tsConditionBuf.capacity());
 
+            // Evaluated as the condition of IF/ELIF (&&, ||, string comparisons), not as a single math expression.
             context = {._pScriptObjI = this};
-            expr_parser.ParseScriptText(ptcCond, context, pScriptArgs, pSrc, 0);
-			if (!Exp_GetLLVal(ptcCond))
+			if (!expr_parser.EvaluateConditionalWhole(ptcCond, context, pScriptArgs, pSrc))
 				break;
 
             pScriptArgs->m_VarsLocal.SetNum("_WHILE", iWhile, false);

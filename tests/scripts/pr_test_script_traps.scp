@@ -1,0 +1,113 @@
+// =============================================================================
+// pr_test_script_traps.scp  -  '<' inside <EVAL>, a value of only operators, {defname weight}, WHILE conditions
+//
+// USE ON A TEST SHARD ONLY.
+//
+// AUTOMATED (as a GM, anywhere):
+//     .pt_run_all
+//   The tests marked [BUG] should FAIL where the bug exists and PASS with the fix.
+//   The [SANITY] ones pass on both.
+//
+// - Inside <...> every '<' started a nested statement, also the < and <= operators: <EVAL <dLOCAL.A> < 5> parsed
+//   " 5>" as a statement up to the end of the string, then read past it.
+// - A value of only operators ("-", "+", "()") was taken for a number: LOCAL.X=- stored 0.
+// - A range of two elements is a min-max range: {c_rat 1} gave a random number between the id of c_rat and 1.
+// - WHILE evaluated its condition as one math expression (read right to left), IF/ELIF split it on && and ||:
+//   WHILE <dLOCAL.N> < 3 && <dLOCAL.ON> was N < (3 && ON).
+// =============================================================================
+
+[FUNCTION PT_ASSERT]
+// usage: PT_ASSERT <test_name_no_spaces>,<0|1>
+IF (<ARGV[1]>)
+    VAR.PT_PASS=<EVAL <VAR.PT_PASS>+1>
+    SERV.LOG [PT] PASS: <ARGV[0]>
+    SRC.SYSMESSAGE PASS: <ARGV[0]>
+ELSE
+    VAR.PT_FAIL=<EVAL <VAR.PT_FAIL>+1>
+    SERV.LOG [PT] **FAIL**: <ARGV[0]>
+    SRC.SYSMESSAGE FAIL: <ARGV[0]>
+ENDIF
+
+[FUNCTION PT_RUN_ALL]
+VAR.PT_PASS=0
+VAR.PT_FAIL=0
+VAR.PT_SKIPPED=0
+SERV.LOG [PT] ---- '<' inside EVAL ----
+PT_EVAL_LESS
+SERV.LOG [PT] ---- Value of only operators ----
+PT_OPERATORS_TEXT
+SERV.LOG [PT] ---- {defname weight} ----
+PT_RANGE_DEFNAME
+SERV.LOG [PT] ---- WHILE condition as IF ----
+PT_WHILE_COND
+SERV.LOG [PT] DONE: pass=<VAR.PT_PASS> fail=<VAR.PT_FAIL> skipped=<VAR.PT_SKIPPED>
+SRC.SYSMESSAGE DONE: pass=<VAR.PT_PASS> fail=<VAR.PT_FAIL> skipped=<VAR.PT_SKIPPED>
+
+
+// -----------------------------------------------------------------------------
+// [SANITY] > still works (it closes the statement only at the end)
+// [BUG] < and <= inside <EVAL> are operators
+// -----------------------------------------------------------------------------
+[FUNCTION PT_EVAL_LESS]
+LOCAL.A=3
+PT_ASSERT eval_sanity_greater,<EVAL (<dLOCAL.A> == 3)>
+LOCAL.L1=<EVAL <dLOCAL.A> < 5>
+LOCAL.L2=<EVAL <dLOCAL.A> <= 2>
+SERV.LOG [PT] 3 < 5 = '<LOCAL.L1>', 3 <= 2 = '<LOCAL.L2>'
+LOCAL.OK=0
+IF ((STRCMP(<LOCAL.L1>,1) == 0) && (STRCMP(<LOCAL.L2>,0) == 0))
+    LOCAL.OK=1
+ENDIF
+PT_ASSERT eval_less_operators,<dLOCAL.OK>
+
+
+// -----------------------------------------------------------------------------
+// [SANITY] a real expression is still a number
+// [BUG] "-" alone is text
+// -----------------------------------------------------------------------------
+[FUNCTION PT_OPERATORS_TEXT]
+LOCAL.N=-5
+PT_ASSERT operators_sanity_number,<EVAL <dLOCAL.N> == -5>
+LOCAL.X=-
+SERV.LOG [PT] LOCAL.X=- reads '<LOCAL.X>'
+LOCAL.OK=0
+IF (STRMATCH("-","<LOCAL.X>"))
+    LOCAL.OK=1
+ENDIF
+PT_ASSERT operators_alone_are_text,<dLOCAL.OK>
+
+
+// -----------------------------------------------------------------------------
+// [SANITY] {1 5} is still a range
+// [BUG] {c_rat 1} is c_rat
+// -----------------------------------------------------------------------------
+[FUNCTION PT_RANGE_DEFNAME]
+LOCAL.R=<EVAL {1 5}>
+// IF and not <EVAL>: '>' closes an <EVAL>.
+LOCAL.OK=0
+IF ((<dLOCAL.R> >= 1) && (<dLOCAL.R> <= 5))
+    LOCAL.OK=1
+ENDIF
+PT_ASSERT range_sanity_numbers,<dLOCAL.OK>
+LOCAL.C=<EVAL {c_rat 1}>
+SERV.LOG [PT] {c_rat 1} = <LOCAL.C>, c_rat = <EVAL c_rat>
+PT_ASSERT range_defname_weight,<EVAL <LOCAL.C> == <EVAL c_rat>>
+
+
+// -----------------------------------------------------------------------------
+// [SANITY] a WHILE with parentheses is unchanged
+// [BUG] a WHILE without parentheses splits on && as IF
+// -----------------------------------------------------------------------------
+[FUNCTION PT_WHILE_COND]
+LOCAL.N=0
+WHILE ((<dLOCAL.N> < 3))
+    LOCAL.N=<EVAL <dLOCAL.N>+1>
+ENDWHILE
+PT_ASSERT while_sanity_parentheses,<EVAL <dLOCAL.N> == 3>
+LOCAL.N=0
+LOCAL.ON=1
+WHILE <dLOCAL.N> < 3 && <dLOCAL.ON>
+    LOCAL.N=<EVAL <dLOCAL.N>+1>
+ENDWHILE
+SERV.LOG [PT] WHILE N < 3 && ON: <dLOCAL.N> rounds
+PT_ASSERT while_and_as_if,<EVAL <dLOCAL.N> == 3>

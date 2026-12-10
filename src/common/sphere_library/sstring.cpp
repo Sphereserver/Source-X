@@ -930,12 +930,13 @@ bool IsSimpleNumberString( lpctstr_restrict pszTest ) noexcept
     bool fMathSep			= true;	// last non whitespace was a math sep.
     bool fHextDigitStart	= false;
     bool fWhiteSpace		= false;
+    bool fDigit				= false;	// at least a digit: "-", "+" or "()" alone are text, not a number (they were read as 0)
 
     for ( ; ; ++pszTest )
     {
         tchar ch = *pszTest;
         if ( ! ch )
-            return true;
+            return fDigit;
 
         if (( ch >= 'A' && ch <= 'F') || ( ch >= 'a' && ch <= 'f' ))	// isxdigit
         {
@@ -959,6 +960,7 @@ bool IsSimpleNumberString( lpctstr_restrict pszTest ) noexcept
 
             if ( ch == '0' )
                 fHextDigitStart = true;
+            fDigit = true;
             fWhiteSpace = false;
             fMathSep = false;
             continue;
