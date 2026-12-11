@@ -88,7 +88,8 @@ int CSQLite::QuerySQL( lpctstr strSQL,  CVarDefMap & mapQueryResult )
 	}
 
 err_and_ret:
-    if (m_iLastError!=SQLITE_OK)
+    // A failed query is already logged by QuerySQLPtr: log here only when it didn't run (database not open).
+    if ((m_iLastError!=SQLITE_OK) && (retTable.m_pTable == nullptr))
         g_Log.Event(LOGM_NOCONTEXT|LOGL_ERROR, "SQLite query \"%s\" failed. Error: %d\n", strSQL, m_iLastError);
 	return m_iLastError;
 }
@@ -170,7 +171,7 @@ SQLiteTablePtr CSQLite::QuerySQLPtr( lpctstr strSQL )
 	}
 
 	sqlite3_free_table(retStrings);
-    m_iLastError=SQLITE_OK;
+    m_iLastError=iErr;	// it was set to SQLITE_OK also after a failed query
 
 	return SQLiteTablePtr(retTable);
 }
@@ -218,6 +219,13 @@ int CSQLite::IsSQLComplete( lpctstr strSQL )
 int CSQLite::ImportDB(lpctstr strInFileName)
 {
     ADDTOCALLSTACK("CSQLite::ImportDB");
+    // The backup needs an open database: sqlite3_backup_init with a null connection crashed (LDB.IMPORTDB with no LDB.CONNECT).
+    if (!IsOpen())
+    {
+        m_iLastError=SQLITE_ERROR;
+        g_Log.Event(LOGM_NOCONTEXT|LOGL_ERROR, "SQLite ImportDB failed: the database is not open.\n");
+        return SQLITE_ERROR;
+    }
 
     if (!CSFile::FileExists(strInFileName))
         return SQLITE_CANTOPEN;
@@ -264,12 +272,13 @@ int CSQLite::ImportDB(lpctstr strInFileName)
     }
 
     iErr = sqlite3_backup_step(in_backup, -1);
-    if (iErr != SQLITE_DONE)
-        goto clean_and_ret;
-
-    iErr = sqlite3_backup_finish(in_backup);
-    //if (iErr != SQLITE_OK)
-    //    goto clean_and_ret;
+    {
+        // Always finish the backup, also after a failed step: it frees it and releases the locks on both databases
+        //  (else the database can't be closed and stays locked).
+        const int iErrFinish = sqlite3_backup_finish(in_backup);
+        if (iErr == SQLITE_DONE)
+            iErr = iErrFinish;
+    }
 
 clean_and_ret:
     sqlite3_close(in_db);
@@ -284,6 +293,13 @@ clean_and_ret:
 int CSQLite::ExportDB(lpctstr strOutFileName)
 {
     ADDTOCALLSTACK("CSQLite::ExportDB");
+    // The backup needs an open database: sqlite3_backup_init with a null connection crashed (LDB.EXPORTDB with no LDB.CONNECT).
+    if (!IsOpen())
+    {
+        m_iLastError=SQLITE_ERROR;
+        g_Log.Event(LOGM_NOCONTEXT|LOGL_ERROR, "SQLite ExportDB failed: the database is not open.\n");
+        return SQLITE_ERROR;
+    }
 
     int iErr;
 
@@ -301,12 +317,13 @@ int CSQLite::ExportDB(lpctstr strOutFileName)
     }
 
     iErr = sqlite3_backup_step(out_backup, -1);
-    if (iErr != SQLITE_DONE)
-        goto clean_and_ret;
-
-    iErr = sqlite3_backup_finish(out_backup);
-    //if (iErr != SQLITE_OK)
-    //    goto clean_and_ret;
+    {
+        // Always finish the backup, also after a failed step: it frees it and releases the locks on both databases
+        //  (else the database can't be closed and stays locked).
+        const int iErrFinish = sqlite3_backup_finish(out_backup);
+        if (iErr == SQLITE_DONE)
+            iErr = iErrFinish;
+    }
 
 clean_and_ret:
     sqlite3_close(out_db);

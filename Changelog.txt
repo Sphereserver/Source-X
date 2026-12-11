@@ -4344,3 +4344,6 @@ When setting a property like MORE to the a spell or skill defname, trying to rea
 - Fixed: house customization: stairs could be placed out of the design area of the house (packet 0xD7 place stairs).
 - Fixed: house customization: secured containers under a new component weren't moved to the moving crate (only the locked down items were).
 - Fixed: the corpse equipment packet (0x89) sent the bare layer of each item, but the client reads it as layer + 1: every item was drawn one layer lower, the robe (layer 22) was taken as the backpack (21) and never shown on corpses, and a weapon in the right hand (layer 1) as layer 0.
+- Fixed: LDB.EXPORTDB and LDB.IMPORTDB with the LDB closed (never connected, or after LDB.CLOSE) crashed the server.
+- Fixed: EXPORTDB/IMPORTDB failing during the copy (e.g. exporting over a file that isn't a database) leaked the SQLite backup and left the other database open.
+- Fixed: after a failed SQLite query the last error was reset to OK.
