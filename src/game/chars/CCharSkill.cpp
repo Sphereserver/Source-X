@@ -688,11 +688,13 @@ bool CChar::Skill_MakeItem_Success()
 	tchar *pszMsg = Str_GetTemp();
 	word iSkillLevel = Skill_GetBase(Skill_GetActive());				// primary skill value.
 	CItemVendable *pItemVend = dynamic_cast<CItemVendable *>(pItem);		// cast CItemVendable for setting quality and exp later
+    // Regular item: quality is applied after the trigger.
+	bool fApplyQuality = false;
 
 	if ( m_atCreate.m_dwAmount != 1 )
 	{
 		if ( pItem->IsType(IT_SCROLL) )
-			pItem->m_itSpell.m_spelllevel = iSkillLevel;
+			quality = iSkillLevel;
 
 		const CItemBase *ptItemDef = CItemBase::FindItemBase(m_atCreate.m_iItemID);
 		ASSERT(ptItemDef);
@@ -712,7 +714,7 @@ bool CChar::Skill_MakeItem_Success()
 	else if ( pItem->IsType(IT_SCROLL) )
 	{
 		// scrolls have the skill level of the inscriber ?
-		pItem->m_itSpell.m_spelllevel = iSkillLevel;
+		quality = iSkillLevel;
 	}
 	else if ( pItem->IsType(IT_POTION) )
 	{
@@ -797,19 +799,7 @@ bool CChar::Skill_MakeItem_Success()
 				break;
 		}
 
-		if ( pItemVend )	// check that the item is vendable before setting quality
-			pItemVend->SetQuality((word)quality);
-
-		if ( (iSkillLevel > 999) && (quality > 175) && !IsSetOF(OF_NoItemNaming) )
-		{
-			// A GM made this, and it is of high quality
-			tchar *szNewName = Str_GetTemp();
-			snprintf(szNewName, Str_TempLength(), g_Cfg.GetDefaultMsg(DEFMSG_GRANDMASTER_MARK), pItem->GetName(), GetName());
-			pItem->SetName(szNewName);
-
-			// TO-DO: before enable CRAFTEDBY we must find away to properly clear CRAFTEDBY value on all items when chars got deleted
-			//pItem->SetDefNum("CRAFTEDBY", GetUID());
-		}
+		fApplyQuality = true;
 	}
 
 	// Item goes into ACT of player
@@ -826,6 +816,7 @@ bool CChar::Skill_MakeItem_Success()
         iRet = OnTrigger(CTRIG_SkillMakeItem, pScriptArgs, this);
 
         notify = pScriptArgs->m_VarsLocal.GetKeyNum("Notify") ? true : false;
+        quality = static_cast<int>(pScriptArgs->m_iN2);
 	}
 	m_Act_UID = uidOldAct;		// restore
 
@@ -847,6 +838,30 @@ bool CChar::Skill_MakeItem_Success()
 		}
 		if ( *pszMsg )
 			SysMessage(pszMsg);
+	}
+
+	// Apply the final quality (after the trigger had a chance to change it).
+	if (pItem->IsType(IT_SCROLL))
+	{
+	    // For scrolls, quality is the spell power.
+		quality = std::max(quality, 0);
+		pItem->m_itSpell.m_spelllevel = static_cast<word>(quality);
+	}
+	else if (fApplyQuality)
+	{
+		if ( pItemVend )	// check that the item is vendable before setting quality
+			pItemVend->SetQuality((word)quality);
+
+		if ( (iSkillLevel > 999) && (quality > 175) && !IsSetOF(OF_NoItemNaming) )
+		{
+			// A GM made this, and it is of high quality
+			tchar *szNewName = Str_GetTemp();
+			snprintf(szNewName, Str_TempLength(), g_Cfg.GetDefaultMsg(DEFMSG_GRANDMASTER_MARK), pItem->GetName(), GetName());
+			pItem->SetName(szNewName);
+
+			// TO-DO: before enable CRAFTEDBY we must find away to properly clear CRAFTEDBY value on all items when chars got deleted
+			//pItem->SetDefNum("CRAFTEDBY", GetUID());
+		}
 	}
 
 	// Experience gains on crafting.
