@@ -2753,8 +2753,9 @@ PacketCorpseEquipment::PacketCorpseEquipment(CClient* target, const CItemContain
 				break;
 		}
 
-
-		writeByte((byte)(layer));
+		// The client reads the layer as (byte - 1), 0 being the terminator: sending the bare layer shifted every item
+		//  one layer down, and LAYER_ROBE (22) became LAYER_PACK (21), which the client discards (no robe on corpses).
+		writeByte((byte)(layer + 1));
 		writeInt32(item->GetUID());
 
 		// include tooltip
