@@ -35,6 +35,15 @@ bool CChar::CanSeeLOS( const CPointMap &ptDst, CPointMap *pptBlock, int iMaxDist
 		return false;	// blocked
 	}
 
+	// Ships: the hull is made of impassable pieces, so who's on board and who's in the water couldn't see each other
+	//  (sea monsters never attacked the sailors, and the sailors couldn't target them), and neither could the crews
+	//  of two ships. The pieces of the ships the two are on don't block the line of sight.
+	const CRegion* pRegionShipSrc = ptSrc.GetRegion(REGION_TYPE_SHIP);
+	const CRegion* pRegionShipDst = ptDst.GetRegion(REGION_TYPE_SHIP);
+	const auto fnIsShipPiece = [pRegionShipSrc, pRegionShipDst](const CPointMap& pt) -> bool {
+		return (pRegionShipSrc && pRegionShipSrc->IsInside2d(pt)) || (pRegionShipDst && pRegionShipDst->IsInside2d(pt));
+	};
+
 	// The walk follows the height a char would stand at, so it can climb the stairs and reach another floor: a straight line
 	//  between the two (at half the player height) can't pass through a floor or a stair, so check it on every tile of the walk.
 	const int iStepsTotal = iDist;
@@ -60,10 +69,11 @@ bool CChar::CanSeeLOS( const CPointMap &ptDst, CPointMap *pptBlock, int iMaxDist
 			char z = CWorldMap::GetHeightPoint2(ptTest, uiBlockFlags, true);
 			short zDiff = (short)(abs(z - ptTest.m_z));
 
-			if ( (zDiff > PLAYER_HEIGHT) || (uiBlockFlags & (CAN_I_BLOCK|CAN_I_DOOR)) )		// blocked
+			if ( !fnIsShipPiece(ptTest) && ((zDiff > PLAYER_HEIGHT) || (uiBlockFlags & (CAN_I_BLOCK|CAN_I_DOOR))) )		// blocked
 			{
 				ptTest = ptSrc;
 				ptTest.Move(dirTest2);
+				if ( !fnIsShipPiece(ptTest) )
 				{
 					uiBlockFlags = CAN_C_SWIM|CAN_C_WALK|CAN_C_FLY;
 					z = CWorldMap::GetHeightPoint2(ptTest, uiBlockFlags, true);
@@ -88,24 +98,32 @@ bool CChar::CanSeeLOS( const CPointMap &ptDst, CPointMap *pptBlock, int iMaxDist
 			char z = CWorldMap::GetHeightPoint2(ptSrc, uiBlockFlags, true);
             short zDiff = (short)(abs(z - ptSrc.m_z));
 
-			if ( (zDiff > PLAYER_HEIGHT) || (uiBlockFlags & (CAN_I_BLOCK|CAN_I_DOOR)) || (iDistTry > iMaxDist) )
+			const bool fShipPiece = fnIsShipPiece(ptSrc);
+			if ( (!fShipPiece && ((zDiff > PLAYER_HEIGHT) || (uiBlockFlags & (CAN_I_BLOCK|CAN_I_DOOR)))) || (iDistTry > iMaxDist) )
 				goto blocked;
 
-			ptSrc.m_z = z;
+			if ( !fShipPiece || (zDiff <= PLAYER_HEIGHT) )	// on a ship keep my height when the piece is tall (mast, sails)
+				ptSrc.m_z = z;
 			++iDistTry;
 
-			if ( (iStepsTotal > 0) && ((ptSrc.m_x != ptDst.m_x) || (ptSrc.m_y != ptDst.m_y)) )
+			// Floors and stairs between the two (the pieces of the ships are skipped, as above).
+			if ( !fShipPiece && (iStepsTotal > 0) && ((ptSrc.m_x != ptDst.m_x) || (ptSrc.m_y != ptDst.m_y)) )
 			{
 				const int zLine = zLineFrom + ((zLineTo - zLineFrom) * (iStepsTotal - iDist) / iStepsTotal);
-				CServerMapBlockingState block(CAN_C_SWIM|CAN_C_WALK|CAN_C_FLY, ptSrc.m_z, PLAYER_HEIGHT);
-				CWorldMap::GetHeightPoint2(ptSrc, block, true);
-				const uint64 uiFloorFlags = (CAN_I_PLATFORM|CAN_I_CLIMB);
-				// Standing on a floor or a stair (static, item or multi, not terrain) higher than the line: the line passes under it
-				if ( (block.m_Bottom.m_dwTile > TERRAIN_QTY) && (block.m_Bottom.m_uiBlockFlags & uiFloorFlags) && (block.m_Bottom.m_z > zLine) )
-					goto blocked;
-				// A floor over my head lower than the line: the line passes over it
-				if ( (block.m_Top.m_dwTile > TERRAIN_QTY) && (block.m_Top.m_uiBlockFlags & uiFloorFlags) && (block.m_Top.m_z <= zLine) )
-					goto blocked;
+				// We stand on the bottom tile (z), and a top tile lower than z + PLAYER_HEIGHT has already blocked the walk
+				//  (CAN_I_BLOCK): the line can pass through one of them only when it's under z or at least PLAYER_HEIGHT over it.
+				if ( (zLine < ptSrc.m_z) || (zLine >= ptSrc.m_z + PLAYER_HEIGHT) )
+				{
+					CServerMapBlockingState block(CAN_C_SWIM|CAN_C_WALK|CAN_C_FLY, ptSrc.m_z, PLAYER_HEIGHT);
+					CWorldMap::GetHeightPoint2(ptSrc, block, true);
+					const uint64 uiFloorFlags = (CAN_I_PLATFORM|CAN_I_CLIMB);
+					// Standing on a floor or a stair (static, item or multi, not terrain) higher than the line: the line passes under it
+					if ( (block.m_Bottom.m_dwTile > TERRAIN_QTY) && (block.m_Bottom.m_uiBlockFlags & uiFloorFlags) && (block.m_Bottom.m_z > zLine) )
+						goto blocked;
+					// A floor over my head lower than the line: the line passes over it
+					if ( (block.m_Top.m_dwTile > TERRAIN_QTY) && (block.m_Top.m_uiBlockFlags & uiFloorFlags) && (block.m_Top.m_z <= zLine) )
+						goto blocked;
+				}
 			}
 		}
 	}

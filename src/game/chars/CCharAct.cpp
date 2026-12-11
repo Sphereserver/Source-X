@@ -298,6 +298,14 @@ void CChar::LayerAdd( CItem * pItem, LAYER_TYPE layer )
 			layer = LAYER_NONE;
 	}
 
+	// If it's equipped on another char, fire @Unequip before removing it from that char.
+	const CItemUnequipGuard unequipGuard(pItem, this);
+	if (unequipGuard.IsItemMoved())
+	{
+		// The script moved or removed it: leave it where it is now.
+		return;
+	}
+
 	CContainer::ContentAddPrivate( pItem );
 	pItem->SetEquipLayer( layer );
 
@@ -392,6 +400,34 @@ void CChar::LayerAdd( CItem * pItem, LAYER_TYPE layer )
 	pItem->Update();
 }
 
+CItemUnequipGuard::CItemUnequipGuard(CItem* pItem, const CSObjCont* pDest) :
+	_pItem(pItem), _fOwner(false), _fItemMoved(false)
+{
+	ADDTOCALLSTACK("CItemUnequipGuard::CItemUnequipGuard");
+	ASSERT(pItem);
+
+	CChar* pChar = dynamic_cast<CChar*>(pItem->GetParent());
+	if ((pChar == nullptr) || (pChar == pDest))
+		return;	// Not equipped, or not leaving the char.
+	if (pItem->IsUnequipping())
+		return;	// Already fired, by an outer guard: we are in its trigger or in the removal right after it.
+	if ((pItem->GetEquipLayer() == LAYER_DRAGGING) || g_Serv.IsLoadingGeneric())
+		return;
+	if (!IsTrigUsed(TRIGGER_UNEQUIP) && !IsTrigUsed(TRIGGER_ITEMUNEQUIP))
+		return;
+
+	_fOwner = true;
+	pItem->SetUnequipping(true);
+	pItem->OnTrigger(ITRIG_UNEQUIP, CScriptParserBufs::GetCScriptTriggerArgsPtr(), pChar);
+	_fItemMoved = (pItem->GetParent() != pChar);
+}
+
+CItemUnequipGuard::~CItemUnequipGuard() noexcept
+{
+	if (_fOwner)
+		_pItem->SetUnequipping(false);
+}
+
 // Unequip the item.
 // This may be a delete etc. It can not FAIL !
 // Removing 'Equip beneficts' from this item
@@ -404,10 +440,14 @@ void CChar::OnRemoveObj( CSObjContRec* pObRec )	// Override this = called when r
 	CItem * pItem = static_cast <CItem*>(pObRec);
 
 	LAYER_TYPE layer = pItem->GetEquipLayer();
-	if (( IsTrigUsed(TRIGGER_UNEQUIP) ) || ( IsTrigUsed(TRIGGER_ITEMUNEQUIP) ))
 	{
-		if ( layer != LAYER_DRAGGING && ! g_Serv.IsLoadingGeneric())
-            pItem->OnTrigger( ITRIG_UNEQUIP, CScriptParserBufs::GetCScriptTriggerArgsPtr(), this );
+		// Fire @Unequip, unless the item is being moved by MoveTo, ContentAdd or LayerAdd, which already fired it.
+		const CItemUnequipGuard unequipGuard(pItem, nullptr);
+		if (unequipGuard.IsItemMoved())
+		{
+			// The trigger already moved (or removed) this item, so it has already been fully unequipped by that nested removal.
+			return;
+		}
 	}
 
 	CContainer::OnRemoveObj( pObRec );
@@ -3067,7 +3107,7 @@ int CChar::ItemPickup(CItem * pItem, word amount)
 
 	// Pick it up.
 	pItem->SetDecayTime(-1);	// Kill any decay timer.
-	CCSpawn * pSpawn = GetSpawn();
+	CCSpawn * pSpawn = pItem->GetSpawn();	// the spawn of the item, not of the char picking it up
 	if (pSpawn)
 		pSpawn->DelObj(pItem->GetUID());
 	LayerAdd( pItem, LAYER_DRAGGING );
@@ -3213,10 +3253,12 @@ bool CChar::ItemBounce( CItem * pItem, bool fDisplayMsg )
         // If i have changed the container via scripts, we shouldn't change item's position again here
         if (pItemContPrev == pItem->GetContainer())
         {
-            pszWhere = g_Cfg.GetDefaultMsg(DEFMSG_MSG_FEET);
-            fDisplayMsg = true;
             pItem->RemoveFromView();
-            pItem->MoveToDecay(GetTopPoint(), iDecayTime);	// drop it on ground
+            if (pItem->MoveToDecay(GetTopPoint(), iDecayTime))	// drop it on ground
+            {
+                pszWhere = g_Cfg.GetDefaultMsg(DEFMSG_MSG_FEET);
+                fDisplayMsg = true;
+            }
         }
 	}
 
@@ -3469,38 +3511,56 @@ void CChar::EatAnim(CItem* pItem, ushort uiQty)
         Emote(pszMsg);
     }
 
-	ushort uiHits = 0;
-	ushort uiMana = 0;
-	ushort uiStam = (ushort)( g_Rand.GetVal2(3, 6) + (uiQty / 5) );
-	ushort uiFood = uiQty;
-	ushort uiStatsLimit = 0;
+	// These values are CHANGES added to the current stat (UpdateStatVal adds iChange to the current value).
+	// They are int, not ushort: a script may put a negative value in local.hits/mana/stam/food
+	// (e.g. spoiled food) and a cast to ushort would turn it into ~65535.
+	int iHits = 0;
+	int iMana = 0;
+	int iStam = g_Rand.GetVal2(3, 6) + (uiQty / 5);
+	int iFood = uiQty;
+	bool fAllowOverMax = false;	// @Eat ARGN1: 1 = the stat may exceed its maximum
 	if (IsTrigUsed(TRIGGER_EAT))
 	{
         CScriptTriggerArgsPtr pScriptArgs = CScriptParserBufs::GetCScriptTriggerArgsPtr();
-        pScriptArgs->m_iN1 = uiStatsLimit;
-        pScriptArgs->m_VarsLocal.SetNumNew("Hits", uiHits);
-        pScriptArgs->m_VarsLocal.SetNumNew("Mana", uiMana);
-        pScriptArgs->m_VarsLocal.SetNumNew("Stam", uiStam);
-        pScriptArgs->m_VarsLocal.SetNumNew("Food", uiFood);
+        pScriptArgs->m_iN1 = 0;
+        pScriptArgs->m_VarsLocal.SetNumNew("Hits", iHits);
+        pScriptArgs->m_VarsLocal.SetNumNew("Mana", iMana);
+        pScriptArgs->m_VarsLocal.SetNumNew("Stam", iStam);
+        pScriptArgs->m_VarsLocal.SetNumNew("Food", iFood);
         pScriptArgs->m_pO1 = pItem;
         if ( OnTrigger(CTRIG_Eat, pScriptArgs, this) == TRIGRET_RET_TRUE )
 			return;
 
-        uiHits = (ushort)(pScriptArgs->m_VarsLocal.GetKeyNum("Hits")) + Stat_GetVal(STAT_STR);
-        uiMana = (ushort)(pScriptArgs->m_VarsLocal.GetKeyNum("Mana")) + Stat_GetVal(STAT_INT);
-        uiStam = (ushort)(pScriptArgs->m_VarsLocal.GetKeyNum("Stam")) + Stat_GetVal(STAT_DEX);
-        uiFood = (ushort)(pScriptArgs->m_VarsLocal.GetKeyNum("Food")) + Stat_GetVal(STAT_FOOD);
-        uiStatsLimit = (ushort)(pScriptArgs->m_iN1);
+        // Stat_GetVal(...) used to be added here too: since UpdateStatVal treats the value as a change,
+        // every meal doubled the current hits/mana/stamina and set food to 2*food + meal.
+        iHits = (int)pScriptArgs->m_VarsLocal.GetKeyNum("Hits");
+        iMana = (int)pScriptArgs->m_VarsLocal.GetKeyNum("Mana");
+        iStam = (int)pScriptArgs->m_VarsLocal.GetKeyNum("Stam");
+        iFood = (int)pScriptArgs->m_VarsLocal.GetKeyNum("Food");
+        // ARGN1 is a flag (as documented for @Eat), not the maximum value: it used to be passed
+        // to UpdateStatVal as the limit, so with ARGN1=1 the stat was capped at 1.
+        fAllowOverMax = (pScriptArgs->m_iN1 != 0);
 	}
 
-	if ( uiHits )
-		UpdateStatVal(STAT_STR, uiHits, uiStatsLimit);
-	if ( uiMana )
-		UpdateStatVal(STAT_INT, uiMana, uiStatsLimit);
-	if ( uiStam )
-		UpdateStatVal(STAT_DEX, uiStam, uiStatsLimit);
-	if ( uiFood )
-		UpdateStatVal(STAT_FOOD, uiFood, uiStatsLimit);
+	// Limit passed to UpdateStatVal: with ARGN1=1 only the ushort ceiling, otherwise the stat's maximum
+	// (without lowering a value already above the maximum, which OF_StatAllowValOverMax allows).
+	const auto GetEatLimit = [this, fAllowOverMax](STAT_TYPE type) -> ushort
+	{
+		if (fAllowOverMax)
+			return UINT16_MAX;
+		const ushort uiMax = Stat_GetMaxAdjusted(type);
+		const ushort uiCur = Stat_GetVal(type);
+		return (uiCur > uiMax) ? uiCur : uiMax;
+	};
+
+	if ( iHits )
+		UpdateStatVal(STAT_STR, iHits, GetEatLimit(STAT_STR));
+	if ( iMana )
+		UpdateStatVal(STAT_INT, iMana, GetEatLimit(STAT_INT));
+	if ( iStam )
+		UpdateStatVal(STAT_DEX, iStam, GetEatLimit(STAT_DEX));
+	if ( iFood )
+		UpdateStatVal(STAT_FOOD, iFood, GetEatLimit(STAT_FOOD));
 }
 
 // Some outside influence may be revealing us.
@@ -6253,8 +6313,11 @@ bool CChar::OnTickPeriodic()
         if ((pClient->m_timeLastSkillThrowing > 0) && ((iTimeCur - pClient->m_timeLastSkillThrowing) > (2 * MSECS_PER_TENTH)))
         {
             pClient->m_timeLastSkillThrowing = 0;
-            if (pClient->m_pSkillThrowingTarg->IsValidUID())
-                Effect(EFFECT_BOLT, pClient->m_SkillThrowingAnimID, pClient->m_pSkillThrowingTarg, 18, 1, false, pClient->m_SkillThrowingAnimHue, pClient->m_SkillThrowingAnimRender);
+            // The target may have been killed/destroyed by the throw and deleted meanwhile: look it up by UID.
+            const CObjBase* pThrowingTarg = pClient->m_uidSkillThrowingTarg.ObjFind(true);
+            pClient->m_uidSkillThrowingTarg.InitUID();
+            if (pThrowingTarg)
+                Effect(EFFECT_BOLT, pClient->m_SkillThrowingAnimID, pThrowingTarg, 18, 1, false, pClient->m_SkillThrowingAnimHue, pClient->m_SkillThrowingAnimRender);
         }
 
         // Check targeting timeout, if set
