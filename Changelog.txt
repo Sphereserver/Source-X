@@ -4343,3 +4343,4 @@ When setting a property like MORE to the a spell or skill defname, trying to rea
 - Fixed: line of sight (CanSeeLOS) passed through floors and stairs: the walk towards the target follows the height a char would stand at, so it could climb the stairs and reach another floor. Archers and casters could hit targets on the floor above or below. The pieces of the ships the two are on are skipped, as for the hull.
 - Fixed: house customization: stairs could be placed out of the design area of the house (packet 0xD7 place stairs).
 - Fixed: house customization: secured containers under a new component weren't moved to the moving crate (only the locked down items were).
+- Fixed: the corpse equipment packet (0x89) sent the bare layer of each item, but the client reads it as layer + 1: every item was drawn one layer lower, the robe (layer 22) was taken as the backpack (21) and never shown on corpses, and a weapon in the right hand (layer 1) as layer 0.
