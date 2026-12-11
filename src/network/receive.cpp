@@ -1029,6 +1029,13 @@ bool PacketBookPageEdit::onReceive(CNetState* net)
 	CItemMessage* text = dynamic_cast<CItemMessage*>( book );
 	if (text == nullptr || book->IsBookWritable() == false)
 		return true;
+	// Reading needs only to see the book, writing needs to reach it, as for the title and the author
+	//  (Event_Book_Title): any writable book in view could be rewritten from afar.
+	if (character->CanTouch(book) == false)
+	{
+		client->SysMessage(g_Cfg.GetDefaultMsg(DEFMSG_REACH_FAIL));
+		return true;
+	}
 
 	skip(-4);
 

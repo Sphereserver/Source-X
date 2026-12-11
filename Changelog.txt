@@ -4330,4 +4330,7 @@ When setting a property like MORE to the a spell or skill defname, trying to rea
 
 10-12-2026, nightNR
 - Fixed: an item moved again while it was being unequipped (from its own @Unequip trigger) was removed twice: the item bonuses (BONUSSTR, resistances...) were subtracted twice, the item was added twice to the backpack with its weight, and the server asserted on 'pObjRec->GetParent() == this' (#1617). This happened when @Unequip lowered the STR under the item REQSTR (the STR check bounced the same item again, and with scripts using @DropOn_Item @Unequip was fired over and over) or when @Unequip moved or removed the item itself (BOUNCE, CONT=, REMOVE). The same is now handled when an equipped item is put on the ground (DROP, or a bounce of an item that doesn't fit in the backpack, eg. the STR check on an overweight char) and @Unequip moves or removes it: the item is left where the script put it, instead of getting the ground position and a decay timer while being in the container (Debug builds asserted on 'pItem->GetParent() == this').
+
+11-12-2026, DavideRei
+- Fixed: the book page packet (0x66) wrote any writable book the character could see, also from afar or inside someone else's house: writing a page now needs to reach the book, as the title and the author already did.
 - Fixed: inserting a map pin (packet 0x56) at an index past the end of the pin list crashed the server. The pin limit is MAX_PINS (one more pin was allowed).
