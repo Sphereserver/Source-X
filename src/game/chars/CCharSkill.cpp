@@ -906,6 +906,9 @@ bool CChar::Skill_MakeItem( ITEMID_TYPE id, CUID uidTarg, SKTRIG_TYPE stage, boo
 	//
 	// ARGS:
 	//  uidTarg = item targeted to try to make this (this item should be used to make somehow).
+	//  iReplicationQty = amount to make. < 0 means "not specified": at SKTRIG_START, items with
+	//                    CAN_I_REPLICATE use the amount of the targeted stack, others use 1.
+	//                    ResourceConsume(fTest) then clamps it to what the resources allow.
 	// Skill_GetActive()
 	//
 	// RETURN:
@@ -936,11 +939,27 @@ bool CChar::Skill_MakeItem( ITEMID_TYPE id, CUID uidTarg, SKTRIG_TYPE stage, boo
 	if ( pItemDragging )
 		ItemBounce(pItemDragging);
 
+    // Resolve the quantity here. SUCCESS/FAIL must reuse the amount stored at START (the targeted stack may have changed or vanished by then).
+	if (stage == SKTRIG_START)
+	{
+	    // Not specified by the script.
+		if (iReplicationQty < 0)
+		{
+			iReplicationQty = 1;
+			if (pItemDef->Can(CAN_I_REPLICATE) && pItemTarg)
+			{
+				iReplicationQty = static_cast<int>(pItemTarg->GetAmount());
+			}
+		}
+	    // Clamp so we don't overflow.
+		iReplicationQty = std::min<int>(iReplicationQty, UINT16_MAX);
+	}
+
+	// Test or consume the needed resources.
 	iReplicationQty = ResourceConsume(&(pItemDef->m_BaseResources), iReplicationQty, (stage != SKTRIG_SUCCESS));
 	if ( !iReplicationQty )
 		return false;
 
-	// Test or consume the needed resources.
 	if ( stage == SKTRIG_FAIL )
 	{
 		// If fail only consume part of them.
@@ -3124,7 +3143,7 @@ int CChar::Skill_MakeItem( SKTRIG_TYPE stage )
 	}
 	if ( stage == SKTRIG_FAIL )
 	{
-		Skill_MakeItem( m_atCreate.m_iItemID, m_Act_UID, SKTRIG_FAIL );
+		Skill_MakeItem( m_atCreate.m_iItemID, m_Act_UID, SKTRIG_FAIL, false, (m_atCreate.m_dwAmount ? m_atCreate.m_dwAmount : 1) );
 		return 0;
 	}
 	ASSERT(0);
