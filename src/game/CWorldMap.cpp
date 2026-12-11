@@ -1725,7 +1725,7 @@ void CWorldMap::GetHeightPoint2( const CPointMap & pt, CServerMapBlockingState &
 		    ASSERT(pItemDef);
 
 		    // Get Attributes from ItemDef. If they are not set, get them from the static object (DISPID)
-		    uiBlockThis = pItemDef->Can(CAN_I_DOOR | CAN_I_WATER | CAN_I_CLIMB | CAN_I_BLOCK | CAN_I_PLATFORM);
+		    uiBlockThis = (pItemDef->m_Can & (CAN_I_DOOR | CAN_I_WATER | CAN_I_CLIMB | CAN_I_BLOCK | CAN_I_PLATFORM));
 		    height_t zHeight = pItemDef->GetHeight();
 
 		    uint64 uiStaticBlockThis = 0;

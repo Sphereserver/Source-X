@@ -4341,3 +4341,4 @@ When setting a property like MORE to the a spell or skill defname, trying to rea
 
 11-12-2026, DavideRei
 - Fixed: the buy packet (0x3B) accepted the serial of any movable vendable item of the world, not only of the items in the vendor stock: a NPC vendor sold a copy of it (an item dupe) and a player vendor moved the item itself to the buyer. The item must now be in the LAYER_VENDOR_STOCK or LAYER_VENDOR_EXTRA container of that vendor.
+- Fixed: CWorldMap::GetHeightPoint2 (used by the old line of sight, AdvancedLos=0, and by some spell, ship and house placement checks) took the bool returned by Can() as the movement flags of a dynamic item: every item with a movement flag was a door. A floor tile or a stair placed as an item blocked the line of sight and couldn't be climbed, a wall was a door. The item flags are read now.
