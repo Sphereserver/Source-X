@@ -4334,3 +4334,6 @@ When setting a property like MORE to the a spell or skill defname, trying to rea
 11-12-2026, DavideRei
 - Fixed: the book page packet (0x66) wrote any writable book the character could see, also from afar or inside someone else's house: writing a page now needs to reach the book, as the title and the author already did.
 - Fixed: inserting a map pin (packet 0x56) at an index past the end of the pin list crashed the server. The pin limit is MAX_PINS (one more pin was allowed).
+
+11-12-2026, Mulambo
+- Added: `@skillMakeItem` trigger `argn2` (quality) can now be changed for scrolls and single items (previously only readable for single items) (#1581).
