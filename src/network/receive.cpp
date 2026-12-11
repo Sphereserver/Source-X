@@ -891,7 +891,7 @@ bool PacketMapEdit::onReceive(CNetState* net)
 	{
 		case MAP_ADD: // add pin
 		{
-			if (map->m_Pins.size() > CItemMap::MAX_PINS)
+			if (map->m_Pins.size() >= CItemMap::MAX_PINS)
 				return true;
 
 			CMapPinRec mapPin(x, y);
@@ -900,8 +900,14 @@ bool PacketMapEdit::onReceive(CNetState* net)
 
 		case MAP_INSERT: // insert between 2 pins
 		{
-			if (map->m_Pins.size() > CItemMap::MAX_PINS)
+			if (map->m_Pins.size() >= CItemMap::MAX_PINS)
 				return true;
+			// The index comes from the client: past the end, the insert wrote outside the vector.
+			if (pin > map->m_Pins.size())
+			{
+				client->SysMessage("That's strange... (bad pin)");
+				return true;
+			}
 
 			CMapPinRec mapPin(x, y);
 			map->m_Pins.insert(pin, mapPin);
@@ -1023,6 +1029,13 @@ bool PacketBookPageEdit::onReceive(CNetState* net)
 	CItemMessage* text = dynamic_cast<CItemMessage*>( book );
 	if (text == nullptr || book->IsBookWritable() == false)
 		return true;
+	// Reading needs only to see the book, writing needs to reach it, as for the title and the author
+	//  (Event_Book_Title): any writable book in view could be rewritten from afar.
+	if (character->CanTouch(book) == false)
+	{
+		client->SysMessage(g_Cfg.GetDefaultMsg(DEFMSG_REACH_FAIL));
+		return true;
+	}
 
 	skip(-4);
 
