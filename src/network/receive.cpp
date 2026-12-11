@@ -793,6 +793,17 @@ bool PacketVendorBuyReq::onReceive(CNetState* net)
 			return true;
 		}
 
+		// The item must be in the stock of this vendor, the containers sent in the buy list. Any other movable item of
+		//  the world was accepted: from a NPC vendor a copy of it was created, from a player vendor the item itself
+		//  was moved to the buyer.
+		const CItem* pStock = dynamic_cast<const CItem*>(item->GetContainer());
+		if ((pStock == nullptr) || !pStock->IsItemEquipped() || (pStock->GetContainer() != vendor) ||
+			((pStock->GetEquipLayer() != LAYER_VENDOR_STOCK) && (pStock->GetEquipLayer() != LAYER_VENDOR_EXTRA)))
+		{
+			client->Event_VendorBuy_Cheater(0x2);
+			return true;
+		}
+
 		// search for it in the list
 		uint index;
 		for (index = 0; index < itemCount; ++index)
