@@ -1219,6 +1219,18 @@ PacketCloseVendor::PacketCloseVendor(const CClient* target, const CChar* vendor)
 *
 *
 ***************************************************************************/
+
+// The items of a vendor stock box that the shop lists: 0x3C sends them and 0x74 their prices. The client pairs prices and
+//  items only by position, so both packets must skip exactly the same items, or every price after a skipped item is shown
+//  on the next one (gold in the stock box showed its price of 1 on the following item).
+static CItemVendable* GetShopListItem(CItem* pItem)
+{
+	CItemVendable* pVendItem = dynamic_cast<CItemVendable*>(pItem);
+	if ((pVendItem == nullptr) || (pVendItem->GetAmount() == 0) || pVendItem->IsType(IT_GOLD))
+		return nullptr;
+	return pVendItem;
+}
+
 PacketItemContents::PacketItemContents(CClient* target, const CItemContainer* container, bool fIsShop, bool fFilterLayers) : PacketSend(XCMD_Content, 5, PRI_NORMAL),
 	m_container(container->GetUID()), m_count(0)
 {
@@ -1263,8 +1275,7 @@ PacketItemContents::PacketItemContents(CClient* target, const CItemContainer* co
 
 		if ( fIsShop )
 		{
-			const CItemVendable* vendorItem = dynamic_cast<const CItemVendable *>(item);
-			if ( vendorItem == nullptr || vendorItem->GetAmount() == 0 || vendorItem->IsType(IT_GOLD) )
+			if ( GetShopListItem(item) == nullptr )
 				continue;
 
 			wAmount = minimum((word)g_Cfg.m_iVendorMaxSell, wAmount);
@@ -2321,9 +2332,9 @@ uint PacketVendorBuyList::fillBuyData(const CItemContainer* container, int iConv
 	// Classic Client wants the prices sent with order a->z, Enhanced Client with order a->z.
 	for (CSObjContRec* pObjRec : *container)
 	{
-		CItem* pItem = static_cast<CItem*>(pObjRec);
-		CItemVendable* vendorItem = static_cast<CItemVendable *>(pItem);
-		if (vendorItem == nullptr || vendorItem->GetAmount() == 0)
+		// The same items as PacketItemContents: a static_cast here listed gold and items that are not CItemVendable.
+		CItemVendable* vendorItem = GetShopListItem(static_cast<CItem*>(pObjRec));
+		if (vendorItem == nullptr)
 			continue;
 
 		dword price = vendorItem->GetVendorPrice(iConvertFactor,0);
@@ -2358,7 +2369,8 @@ uint PacketVendorBuyList::fillBuyData(const CItemContainer* container, int iConv
 		writeByte((byte)len);
 		writeStringFixedASCII(name, len);
 
-		if ( ++count > g_Cfg.m_iContainerMaxItems )
+		// Same limit as PacketItemContents, which stops after m_iContainerMaxItems items.
+		if ( ++count >= g_Cfg.m_iContainerMaxItems )
 			break;
 	}
 
@@ -3068,7 +3080,7 @@ uint PacketVendorSellList::fillSellList(CClient* target, const CItemContainer* c
 	uint count = 0;
 
 	std::deque<const CItemContainer*> otherBoxes;
-	while (true)
+	while (count < g_Cfg.m_iContainerMaxItems)	// the limit is for the whole list, not for each bag
 	{
 		if (container == nullptr)
 			break;
