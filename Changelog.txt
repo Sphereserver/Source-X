@@ -4347,3 +4347,8 @@ When setting a property like MORE to the a spell or skill defname, trying to rea
 - Fixed: LDB.EXPORTDB and LDB.IMPORTDB with the LDB closed (never connected, or after LDB.CLOSE) crashed the server.
 - Fixed: EXPORTDB/IMPORTDB failing during the copy (e.g. exporting over a file that isn't a database) leaked the SQLite backup and left the other database open.
 - Fixed: after a failed SQLite query the last error was reset to OK.
+
+12-12-2026, DavideRei
+- Fixed: the vendor price list (0x74) listed gold and the items that aren't CItemVendable, which the shop contents (0x3C) skip. The client pairs the prices with the items only by position, so every price after such an item was shown on the next one (gold in the stock box showed its price of 1 on the following item, which then cost its real price when bought). Both packets now list the same items and stop at the same number of items.
+- Fixed: the sell list (0x9E) stopped at ContainerMaxItems items only inside one bag: the items of the other bags in the backpack were still listed.
+- Fixed: selling a full sell list (exactly ContainerMaxItems items, packet 0x9F) was refused as too many items.

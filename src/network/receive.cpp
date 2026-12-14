@@ -1934,7 +1934,8 @@ bool PacketVendorSellReq::onReceive(CNetState* net)
 		client->addVendorClose(vendor);
 		return true;
 	}
-	else if (itemCount >= g_Cfg.m_iContainerMaxItems)
+	// The sell list holds up to m_iContainerMaxItems items: selling all of them is allowed.
+	else if (itemCount > g_Cfg.m_iContainerMaxItems)
 	{
 		client->SysMessage(g_Cfg.GetDefaultMsg(DEFMSG_NPC_VENDOR_SELLMUCH));
 		return true;
