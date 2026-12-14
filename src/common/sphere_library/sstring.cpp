@@ -12,16 +12,14 @@
 #else
     #pragma GCC diagnostic push
     #pragma GCC diagnostic ignored "-Wpragmas"
-    #pragma GCC diagnostic ignored "-Winvalid-utf8"
+    #pragma GCC diagnostic ignored "-Wshadow"
     #pragma GCC diagnostic ignored "-Wzero-as-null-pointer-constant"
-    #if defined(__GNUC__) && !defined(__clang__)
-    #   pragma GCC diagnostic ignored "-Wmaybe-uninitialized"
-    #elif defined(__clang__)
-    #   pragma GCC diagnostic ignored "-Wweak-vtables"
+    #if defined(__clang__)
+        #pragma GCC diagnostic ignored "-Wweak-vtables"
     #endif
 #endif
 
-#include <regex/deelx.h>
+#include <srell/srell.hpp>
 
 #ifdef MSVC_COMPILER
     #pragma warning( pop )
@@ -1933,16 +1931,36 @@ tchar * Str_UnQuote(tchar * pStr) noexcept
 
 int Str_RegExMatch(const tchar * pPattern, const tchar * pText, tchar * lastError)
 {
+    // Guard against null arguments.
+    if (pPattern == nullptr || pText == nullptr)
+    {
+        if (lastError)
+        {
+            Str_CopyLimitNull(lastError, "Null argument", SCRIPT_MAX_LINE_LEN);
+        }
+        return -1;
+    }
+
     try
     {
-        CRegexp expressionformatch(pPattern, NO_FLAG);
-        MatchResult result = expressionformatch.Match(pText);
-        if (result.IsMatched())
-            return 1;
+        // One cache per thread, so no locking is needed. Failed compiles are not cached.
+        static thread_local std::unordered_map<std::basic_string<tchar>, srell::basic_regex<tchar>> cache;
+        constexpr size_t kMaxCachedPatterns = 256;
 
-        return 0;
+        auto it = cache.find(pPattern);
+        if (it == cache.end())
+        {
+            // Bound, so dynamic patterns can't grow it forever.
+            if (cache.size() >= kMaxCachedPatterns) {
+                cache.clear();
+            }
+            // May throw exception.
+            it = cache.emplace(pPattern, srell::basic_regex<tchar>(pPattern)).first;
+        }
+
+        return srell::regex_search(pText, it->second) ? 1 : 0;
     }
-    catch (const std::bad_alloc &e)
+    catch (const std::exception &e)
     {
         Str_CopyLimitNull(lastError, e.what(), SCRIPT_MAX_LINE_LEN);
         GetCurrentProfileData().Count(PROFILE_STAT_FAULTS, 1);
