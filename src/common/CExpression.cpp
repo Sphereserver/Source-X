@@ -2032,8 +2032,13 @@ int64 CExpression::GetRangeNumber(lpctstr & refStrExpr)
         memcpy((void*)ptcToParse, pElementsStart[0][0], uiToParseLen * sizeof(tchar));
         ptcToParse[uiToParseLen] = '\0';
 
+        // A name (not a number) resolving to a resource id: {c_rat 1} is the weighted list "c_rat with weight 1", not a
+        //  range from the id of c_rat to 1 (a random number, as NEWNPC {c_rat 1} created).
+        const bool fFirstIsName = !IsSimpleNumberString(ptcToParse);
         lptstr pToParseCasted = static_cast<lptstr>(ptcToParse);
         int64 iValFirst = GetSingle(pToParseCasted);
+        if (fFirstIsName && (ResGetType((dword)iValFirst) != RES_UNKNOWN))
+            return iValFirst;
 
 		// Copy the second element in a new string
         uiToParseLen = std::min(
@@ -2547,6 +2552,10 @@ int CExpression::ParseScriptText(
         if (pContext._fParseScriptText_Brackets && (ch == '<'))
         {
             const tchar chNext = ptcResponse[i + 1];
+            // As for the first bracket: a '<' followed by a space or '=' is the < or <= operator (<EVAL <LOCAL.A> < 5>),
+            //  not a nested statement, which parsed what followed up to the end of the string.
+            if ((chNext != '<') && !IsAlnum(chNext))
+                continue;
             if (chNext == '<')
             {
                 // Nested angular brackets? like: <<SKILL>>
@@ -2602,6 +2611,8 @@ int CExpression::ParseScriptText(
                     -- pContext._iParseScriptText_Reentrant;
 
                     i += iLen;
+                    if (ptcResponse[i] == '\0')
+                        break;	// not closed: the ++i of the loop would go past the end of the string
                     continue;
                 }
 
@@ -2633,6 +2644,8 @@ int CExpression::ParseScriptText(
             --pContext._iParseScriptText_Reentrant;
 
             i += iLen;
+            if (ptcResponse[i] == '\0')
+                break;	// not closed: the ++i of the loop would go past the end of the string
             continue;
         }
 

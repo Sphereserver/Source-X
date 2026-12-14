@@ -4359,3 +4359,7 @@ When setting a property like MORE to the a spell or skill defname, trying to rea
 - Fixed: Strangle divided by the adjusted DEX (crash when 0) and didn't depend on the stamina: it uses 3 - (stamina / max stamina x 2).
 - Fixed: @SpellSelect changing the spell (ARGN1) kept the definition of the old spell for the following checks.
 - Fixed: NEWSUMMON set ACT of the source before NEW: ACT was the previously created object, not the summoned char.
+- Fixed: the < and <= operators inside <EVAL ...> (and any other <...>) started a nested statement, parsed up to the end of the line and then read past it. Now a '<' inside brackets starts a nested statement only when followed by a letter, a digit or another '<', as for the first bracket. '>' still closes the statement.
+- Fixed: a value made only of operators ("-", "+", "()") was taken for a number and stored as 0 (e.g. LOCAL.X=-).
+- Changed: a random range of two elements whose first one is a resource name ({c_rat 1}) gives that resource, as a weighted list of one element, instead of a random number between its id and the second value.
+- Changed: the WHILE condition is evaluated as the IF/ELIF ones (split on && and ||, string comparisons), not as a single math expression read from right to left. Conditions with parentheses give the same result as before.
