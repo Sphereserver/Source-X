@@ -4732,7 +4732,8 @@ bool CChar::r_Verb( CScript &s, CTextConsole * pSrc ) // Execute command from sc
 			Str_CopyLimitNull( psTmp, s.GetArgRaw(), Str_TempLength() );
 			GETNONWHITESPACE( psTmp );
 			tchar * ttVal[2];
-			int iTmp = 1;
+		    // Quantity not specified by the script (let Skill_MakeItem decide).
+			int iTmp = -1;
 			const int iArg = Str_ParseCmds( psTmp, ttVal, ARRAY_COUNT( ttVal ), " ,\t" );
 			if (!iArg)
 			{
