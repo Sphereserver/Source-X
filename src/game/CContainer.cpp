@@ -164,20 +164,20 @@ void CContainer::ContentAddPrivate( CItem *pItem )
 		}
 		else
 		{
-			// It's a char
-			if (pThisObj->IsSleeping())
+			// It's a char.
+			// CAN_O_NOSLEEP items stay awake even on a sleeping char (offline, or in a sleeping sector), as in
+			//  CContainer::_GoSleep and CSector item handling. Without this, a CAN_O_NOSLEEP memory reloaded from
+			//  the save onto an offline char was put to sleep, and its timer did not fire until the owner logged in.
+			if (pThisObj->IsSleeping() && !pItem->_CanTick(true))
 			{
 				if (!pItem->IsSleeping())
 				{
 					pItem->GoSleep();
 				}
 			}
-			else
+			else if (pItem->IsSleeping())
 			{
-				if (pItem->IsSleeping())
-				{
-					pItem->GoAwake();
-				}
+				pItem->GoAwake();
 			}
 		}
 	}
