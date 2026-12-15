@@ -4363,3 +4363,8 @@ When setting a property like MORE to the a spell or skill defname, trying to rea
 - Fixed: a value made only of operators ("-", "+", "()") was taken for a number and stored as 0 (e.g. LOCAL.X=-).
 - Changed: a random range of two elements whose first one is a resource name ({c_rat 1}) gives that resource, as a weighted list of one element, instead of a random number between its id and the second value.
 - Changed: the WHILE condition is evaluated as the IF/ELIF ones (split on && and ||, string comparisons), not as a single math expression read from right to left. Conditions with parentheses give the same result as before.
+
+15-12-2026, nightNR
+- Fixed: RESYNC found a new script file in a folder listed in [RESOURCES] only when spheretables.scp changed too. Now the folders are read at every resync.
+- Fixed: RESYNC kept looking for a script file moved to another folder in the old one ("Can't get stats info for file"), so its later changes weren't loaded until a restart. Now, when the old file is missing and one with the same name is found in a script folder, it's read from there.
+- Fixed: on Windows, each check for the existence of a file left a search handle open.
