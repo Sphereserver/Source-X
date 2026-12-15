@@ -4069,6 +4069,18 @@ bool CItem::SetType(IT_TYPE type, bool fPreCheck)
 	return true;
 }
 
+bool CItem::IsTypeHair() const noexcept
+{
+    switch(m_type)
+    {
+        case IT_HAIR:
+        case IT_BEARD:
+            return true;
+        default:
+            return false;
+    }
+}
+
 bool CItem::IsTypeLit() const
 {
 	// has m_pattern arg
