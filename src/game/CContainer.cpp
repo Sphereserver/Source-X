@@ -156,9 +156,19 @@ void CContainer::ContentAddPrivate( CItem *pItem )
 		{
             // If the behavior is not enabled globally (ini flag) or per-item (with the can flag),
             //  prevent the timer from firing if the item is inside a container-type item.
-            if (!pItem->IsSleeping() && !pItem->_CanHoldTimer())
+            if (!pItem->_CanHoldTimer())
 			{
-				pItem->GoSleep();
+				if (!pItem->IsSleeping())
+					pItem->GoSleep();
+			}
+			else if (pItem->IsSleeping() && !pThisObj->IsSleeping())
+			{
+				// The item can hold a timer here (ItemTimers in sphere.ini or CAN_I_TIMER_CONTAINED): wake it up if the
+				//  container is awake. A new item (e.g. SERV.NEWITEM) is created asleep and only CSector::MoveItemToSector
+				//  wakes it, so one put straight into a container stayed asleep and its TIMER never fired @Timer.
+				// A sleeping container (in a sleeping sector, or on an offline char, also during the world load) leaves it
+				//  asleep: it will be woken by CContainer::_GoAwake together with the container.
+				pItem->GoAwake();
 			}
 			pItem->SetDecayTime(-1);
 		}

@@ -4363,3 +4363,6 @@ When setting a property like MORE to the a spell or skill defname, trying to rea
 - Fixed: a value made only of operators ("-", "+", "()") was taken for a number and stored as 0 (e.g. LOCAL.X=-).
 - Changed: a random range of two elements whose first one is a resource name ({c_rat 1}) gives that resource, as a weighted list of one element, instead of a random number between its id and the second value.
 - Changed: the WHILE condition is evaluated as the IF/ELIF ones (split on && and ||, string comparisons), not as a single math expression read from right to left. Conditions with parentheses give the same result as before.
+
+15-12-2026, DavideRei
+- Fixed: a new item (e.g. SERV.NEWITEM) put straight into a container item stayed asleep even when it can hold a timer there (CAN_I_TIMER_CONTAINED, or ItemTimers in sphere.ini): it is created asleep and only CSector::MoveItemToSector woke it up, so its TIMER went down to 0 and @Timer never fired. It is now woken up when the container is awake; in a sleeping container (sleeping sector, offline char) it stays asleep until the container wakes up.
