@@ -4380,3 +4380,8 @@ When setting a property like MORE to the a spell or skill defname, trying to rea
 - Fixed: when using drol all command (or raise dead spell), hair and facial hair are removed instead of dropped on the ground
 - Fixed: `room.clients` and `region.clients` weren't loading proper number of online players (#1064)
 - Added: display unicode characters in Windows console (#363)
+
+17-12-2026, DavideRei
+- Changed: a melody played badly (Musicianship, Peacemaking, Provocation, Enticement) no longer cancels the skill at once: the skill goes on and fails at its end (@Fail, with its delay), so it can't be retried at once until played well. Interrupting it (war mode, moving, another skill) is a failure. With no instrument the skill is still cancelled at once.
+- Fixed: a negative ACTDIFF after the skill start cancelled the skill only when a @SkillStart or @Start trigger was used somewhere.
+- Fixed: ACTION=<skill> logged "Undefined keyword" when the skill was cancelled at its start.
