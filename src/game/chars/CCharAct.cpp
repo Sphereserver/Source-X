@@ -5486,6 +5486,12 @@ bool CChar::MoveToChar(const CPointMap& pt, bool fStanding, bool fCheckLocationE
 		if ( !pSector )
 			return false;
 
+	    // Check if I was disconnected in this sector and if not, update my save status, so I won't be missed during the worldsave.
+	    if (!pSector->IsCharDisconnectedIn(this))
+	    {
+	        pSector->CheckSaveParity(this);
+	    }
+
 		// We cannot put this char in non-disconnect state
 
 		SetDisconnected(pSector);
