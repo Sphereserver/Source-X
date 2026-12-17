@@ -3598,7 +3598,7 @@ bool PacketPromptResponseUnicode::onReceive(CNetState* net)
 	tchar* text = Str_GetTemp();
 	readStringUTF16(text, THREAD_STRING_LENGTH, length+1);
 
-	net->getClient()->Event_PromptResp(text, length, context1, context2, type);
+	net->getClient()->Event_PromptResp(text, length, context1, context2, type, true);
 	return true;
 }
 
