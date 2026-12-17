@@ -4488,7 +4488,19 @@ CChar::DeathRequestResult CChar::Death()
 	int iKillers = 0;
 	CChar * pKiller = nullptr;
 	tchar * pszKillStr = Str_GetTemp();
-	int iKillStrLen = snprintf( pszKillStr, Str_TempLength(), g_Cfg.GetDefaultMsg(DEFMSG_MSG_KILLED_BY), (m_pPlayer)? 'P':'N', GetNameWithoutIncognito() );
+    constexpr int iKillStrCap = static_cast<int>(Str_TempLength());
+    int iKillStrLen = 0;
+    int iWritten = snprintf(pszKillStr, iKillStrCap, g_Cfg.GetDefaultMsg(DEFMSG_MSG_KILLED_BY), (m_pPlayer) ? 'P' : 'N', GetNameWithoutIncognito());
+    // Check the length, so we don't overflow.
+    if (iWritten >= iKillStrCap)
+    {
+        iKillStrLen = iKillStrCap;
+    }
+    else if (iWritten > 0)
+    {
+        iKillStrLen = iWritten;
+    }
+
 	for ( size_t count = 0; count < m_lastAttackers.size(); ++count )
 	{
 		pKiller = CUID::CharFindFromUID(m_lastAttackers[count].charUID);
@@ -4504,11 +4516,23 @@ CChar::DeathRequestResult CChar::Death()
 
 			pKiller->Noto_Kill( this, GetAttackersCount() );
 
-			iKillStrLen += snprintf(
-				pszKillStr + iKillStrLen, Str_TempLength() - iKillStrLen,
-				"%s%c'%s'.",
-                iKillers ? ", " : "",
-                (pKiller->m_pPlayer) ? 'P':'N', pKiller->GetNameWithoutIncognito() );
+		    // Always check the length before adding another name, we are limited by the buffer size.
+		    if (iKillStrLen < iKillStrCap)
+		    {
+		        const int iRemaining = iKillStrCap - iKillStrLen;
+		        iWritten = snprintf(pszKillStr + iKillStrLen, iRemaining, "%s%c'%s'.", iKillers ? ", " : "", (pKiller->m_pPlayer) ? 'P' : 'N', pKiller->GetNameWithoutIncognito());
+		        // Invalid value.
+		        if (iWritten < 0) {
+		            break;
+		        }
+		        // Too long, don't add any more names.
+		        if (iWritten >= iRemaining)
+		        {
+		            iKillStrLen = iKillStrCap;
+		            break;
+		        }
+		        iKillStrLen += iWritten;
+		    }
 
 			++iKillers;
 		}
