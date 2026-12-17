@@ -577,7 +577,7 @@ void CItemMultiCustom::AddItem(CClient * pClientSrc, ITEMID_TYPE id, int16 x, in
         GetSecuredAt(x, y, z, vListConts);
         if (!vListConts.empty())
         {
-            for (const CUID& uid : vListLocks)
+            for (const CUID& uid : vListConts)	// it looped on vListLocks, already cleared: the secured containers stayed where they were
             {
                 CItemContainer *pCont = static_cast<CItemContainer*>(uid.ItemFind());
                 if (pCont)
@@ -618,6 +618,29 @@ void CItemMultiCustom::AddStairs(CClient * pClientSrc, ITEMID_TYPE id, int16 x, 
         g_Log.EventWarn("Invalid multi 0%x being added to building 0%x by 0%x.\n", id, (dword)GetUID(), pCharSrc != nullptr ? (dword)pCharSrc->GetUID() : 0);
         SendStructureTo(pClientSrc);
         return;
+    }
+
+    if (pClientSrc != nullptr)
+    {
+        // The pieces are added with no client, so AddItem doesn't check them: a client could place stairs anywhere,
+        //  out of the house. Every visible piece must be in the design area, or in the row south of it.
+        const CRect rectDesign = GetDesignArea();
+        const uint iPieces = pMulti->GetItemCount();
+        for (uint i = 0; i < iPieces; ++i)
+        {
+            const CUOMultiItemRec_HS * pPiece = pMulti->GetItem(i);
+            if ((pPiece == nullptr) || !pPiece->m_visible)
+                continue;
+            CPointMap ptPiece(GetTopPoint());
+            ptPiece.m_x += (x + pPiece->m_dx);
+            ptPiece.m_y += (y + pPiece->m_dy);
+            if (!rectDesign.IsInside2d(ptPiece) && (!rectDesign.IsInsideX(ptPiece.m_x) || !rectDesign.IsInsideY(ptPiece.m_y - 1)))
+            {
+                g_Log.EventWarn("Stairs 0%x being added to building 0%x outside of boundaries by 0%x (%s).\n", id, (dword)GetUID(), pCharSrc != nullptr ? (dword)pCharSrc->GetUID() : 0, ptPiece.WriteUsed());
+                SendStructureTo(pClientSrc);
+                return;
+            }
+        }
     }
 
     if (z == INT8_MIN)

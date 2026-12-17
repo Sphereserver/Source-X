@@ -329,7 +329,22 @@ bool CRegion::r_WriteVal( lpctstr ptcKey, CSString & sVal, CTextConsole * pSrc, 
                 CSector	*pSector = GetSectorAtIndex(i);
                 if (pSector == nullptr)
                     break;
-                iClients += pSector->m_Chars_Active.GetClientsNumber();
+
+                // Skip regions without players.
+                if (pSector->m_Chars_Active.GetClientsNumber() <= 0)
+                {
+                    continue;
+                }
+
+                // Loop active players in each region / room.
+                for (CSObjContRec* pObjRec : pSector->m_Chars_Active)
+                {
+                    const CChar* pChar = static_cast<CChar*>(pObjRec);
+                    if (pChar->IsClientActive() && IsInside2d(pChar->GetTopPoint()))
+                    {
+                        ++iClients;
+                    }
+                }
             }
             sVal.FormatVal(iClients);
             break;
@@ -810,7 +825,7 @@ bool CRegion::r_Verb( CScript & s, CTextConsole * pSrc ) // Execute command from
 			for (CClient* pClient = it.next(); pClient != nullptr; pClient = it.next())
 			{
 				CChar * pChar = pClient->GetChar();
-				if ( !pChar || ( pChar->GetRegion() != this ))
+				if (!pChar || !IsInside2d(pChar->GetTopPoint()))
 					continue;
 
 				CScript script(s.GetArgRaw());

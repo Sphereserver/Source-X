@@ -4310,12 +4310,78 @@ When setting a property like MORE to the a spell or skill defname, trying to rea
   - If you add `WebIdentity` value from your Classic UO Web Management, received WebIdentity will be checked and validated
   - If you add `WebIdentity` and set `WebIdentityForce` to 1, it will prohibit any client without web identity to log in
   - If you don't add `WebIdentity`, behavior will stay as it was
-  
 
 10-12-2026, DavideRei
+- Fixed: picking up or double clicking an item of a spawn removed it from the spawn of the char (if any) instead of its own spawn, so the item spawn kept counting it and did not generate again.
+- Fixed: possible crash after a throwing weapon killed its target: the target was kept as a pointer for the returning anim, sent at a later tick when the char could already be deleted. It is kept as a UID now.
 - Fixed: crash when a client sent a book page (packet 0x66) with a line of 4095 characters followed by another line: the read limit of the next line wrapped around and the text was written past the buffer.
 - Fixed: crash when a client sent an equip request (packet 0x13) with a target that is not a char.
 - Fixed: ATTACKER.DELETE <uid> never deleted anything: the UID was used as an index in the attackers list. It deletes the attacker with that UID now (ATTACKER.n.DELETE still takes the index).
+- Fixed: buying hair or a beard from a vendor equipped it and also put another copy in the backpack.
+- Fixed: an expression ending with the name of an intrinsic function without parentheses (e.g. <EVAL 5 + RAND>, IF (<ARGN1> == ID)) read and wrote past its end: strchr("( ", c) is true for the terminator too. The name is not taken as an intrinsic function there anymore.
+- Fixed: STRTOKEN returning a single token used it as a format string: a token with '%' (e.g. text said by a player) was changed ("%%" became "%"), and with %s or %n it could crash the server.
+- Fixed: mobtypes.txt with a body id equal to CREID_QTY wrote past the end of the mobtypes table.
+- Fixed: an item spawn with PILE changed its own AMOUNT (the max number of spawned objects) to a random value between 0 and PILE-1 instead of the amount of the generated pile, which was always 1. With 0 the spawn stopped generating forever, and the value was saved. Now the pile gets 1 to PILE.
+- Fixed: a forced save (SERV.SAVE 1, '#' from the console, SIGHUP, the shutdown) during a background save only finished that one: the sectors it had already written were saved as they were when it wrote them, minutes before, so a restart lost what changed since then. Now the background save is finished and then a new complete save is done.
+- Fixed: chars on a ship and chars in the water, or on two different ships, couldn't see each other (CanSeeLOS): the ship hull is made of impassable pieces. The pieces of the ships the two are on don't block the line of sight anymore, so spells and ranged weapons work between the deck and the water and between the crews of two ships (#470, attacking from a ship still needs COMBAT_ALLOWHITFROMSHIP).
+- Fixed: a UID used by a script (REFx=, ARGO=, UID.x) could find an object of the other kind. The world looks objects up only by the index of the UID, so a UID saved in a tag, a list or a local of an object that was deleted could find another object that later took the same index: a char UID could give an item and vice versa, with ISVALID 1 and "Can't resolve" errors on the properties of the other kind (e.g. FLAGS). Now a char UID only finds a char and an item UID (with the 040000000 bit) only finds an item. A UID of the same kind can still find the object that took the index of a deleted one.
+- Fixed: @Eat added the current stat value to LOCAL.Hits/Mana/Stam/Food, which are then added to the stat again: with the trigger in use every meal doubled the current hits, mana and stamina (up to the maximum) and set the food to 2*food + meal. The locals are now only the change, as documented, and they can also be negative (they were cast to an unsigned value).
+- Fixed: @Eat ARGN1 was used as the maximum value of the stats, so ARGN1=1 set them to 1. As documented, ARGN1=1 now lets the stats go past their maximum, and 0 (the default) stops them at the maximum, also with OF_StatAllowValOverMax (a value already above the maximum isn't lowered).
+
+10-12-2026, nightNR
+- Fixed: an item moved again while it was being unequipped (from its own @Unequip trigger) was removed twice: the item bonuses (BONUSSTR, resistances...) were subtracted twice, the item was added twice to the backpack with its weight, and the server asserted on 'pObjRec->GetParent() == this' (#1617). This happened when @Unequip lowered the STR under the item REQSTR (the STR check bounced the same item again, and with scripts using @DropOn_Item @Unequip was fired over and over) or when @Unequip moved or removed the item itself (BOUNCE, CONT=, REMOVE). The same is now handled when an equipped item is put on the ground (DROP, or a bounce of an item that doesn't fit in the backpack, eg. the STR check on an overweight char) and @Unequip moves or removes it: the item is left where the script put it, instead of getting the ground position and a decay timer while being in the container (Debug builds asserted on 'pItem->GetParent() == this').
+
+11-12-2026, Mulambo
+- Fixed: items with `replicate=1` didn't replicate (#1576).
+- Added: `@skillMakeItem` trigger `argn2` (quality) can now be changed for scrolls and single items (previously only readable for single items) (#1581).
+
+11-12-2026, DavideRei
+- Fixed: the book page packet (0x66) wrote any writable book the character could see, also from afar or inside someone else's house: writing a page now needs to reach the book, as the title and the author already did.
+- Fixed: inserting a map pin (packet 0x56) at an index past the end of the pin list crashed the server. The pin limit is MAX_PINS (one more pin was allowed).
+- Fixed: the buy packet (0x3B) accepted the serial of any movable vendable item of the world, not only of the items in the vendor stock: a NPC vendor sold a copy of it (an item dupe) and a player vendor moved the item itself to the buyer. The item must now be in the LAYER_VENDOR_STOCK or LAYER_VENDOR_EXTRA container of that vendor.
+- Fixed: CWorldMap::GetHeightPoint2 (used by the old line of sight, AdvancedLos=0, and by some spell, ship and house placement checks) took the bool returned by Can() as the movement flags of a dynamic item: every item with a movement flag was a door. A floor tile or a stair placed as an item blocked the line of sight and couldn't be climbed, a wall was a door. The item flags are read now.
+- Fixed: line of sight (CanSeeLOS) passed through floors and stairs: the walk towards the target follows the height a char would stand at, so it could climb the stairs and reach another floor. Archers and casters could hit targets on the floor above or below. The pieces of the ships the two are on are skipped, as for the hull.
+- Fixed: house customization: stairs could be placed out of the design area of the house (packet 0xD7 place stairs).
+- Fixed: house customization: secured containers under a new component weren't moved to the moving crate (only the locked down items were).
+- Fixed: the corpse equipment packet (0x89) sent the bare layer of each item, but the client reads it as layer + 1: every item was drawn one layer lower, the robe (layer 22) was taken as the backpack (21) and never shown on corpses, and a weapon in the right hand (layer 1) as layer 0.
+- Fixed: LDB.EXPORTDB and LDB.IMPORTDB with the LDB closed (never connected, or after LDB.CLOSE) crashed the server.
+- Fixed: EXPORTDB/IMPORTDB failing during the copy (e.g. exporting over a file that isn't a database) leaked the SQLite backup and left the other database open.
+- Fixed: after a failed SQLite query the last error was reset to OK.
+
+14-12-2026, DavideRei
+- Fixed: the vendor price list (0x74) listed gold and the items that aren't CItemVendable, which the shop contents (0x3C) skip. The client pairs the prices with the items only by position, so every price after such an item was shown on the next one (gold in the stock box showed its price of 1 on the following item, which then cost its real price when bought). Both packets now list the same items and stop at the same number of items.
+- Fixed: the sell list (0x9E) stopped at ContainerMaxItems items only inside one bag: the items of the other bags in the backpack were still listed.
+- Fixed: selling a full sell list (exactly ContainerMaxItems items, packet 0x9F) was refused as too many items.
+- Fixed: a CAN_O_NOSLEEP item equipped on a sleeping char (an offline player, or a char in a sleeping sector) was put to sleep when added to the char, unlike CContainer::_GoSleep which keeps it awake. So after a server restart a CAN_O_NOSLEEP memory, reloaded onto its offline owner, didn't fire its @Timer until the owner logged in (e.g. a memory that removes a summoned creature from the world when it expires).
+- Fixed: a random range with a sub-range '{' not closed read past the end of the string (possible crash): the argument ends with the string.
+- Fixed: STRRANDRANGE with a single value lost its last char, and a random range of 48 value-weight couples (the max) lost the last couple.
+- Fixed: EVAL INT64_MIN / -1 and INT64_MIN % -1 crashed the server (CPU exception, SIGFPE on Linux). A shift by a negative amount or by 64 or more is now an error and gives 0.
+- Fixed: Strangle divided by the adjusted DEX (crash when 0) and didn't depend on the stamina: it uses 3 - (stamina / max stamina x 2).
+- Fixed: @SpellSelect changing the spell (ARGN1) kept the definition of the old spell for the following checks.
+- Fixed: NEWSUMMON set ACT of the source before NEW: ACT was the previously created object, not the summoned char.
+- Fixed: the < and <= operators inside <EVAL ...> (and any other <...>) started a nested statement, parsed up to the end of the line and then read past it. Now a '<' inside brackets starts a nested statement only when followed by a letter, a digit or another '<', as for the first bracket. '>' still closes the statement.
+- Fixed: a value made only of operators ("-", "+", "()") was taken for a number and stored as 0 (e.g. LOCAL.X=-).
+- Changed: a random range of two elements whose first one is a resource name ({c_rat 1}) gives that resource, as a weighted list of one element, instead of a random number between its id and the second value.
+- Changed: the WHILE condition is evaluated as the IF/ELIF ones (split on && and ||, string comparisons), not as a single math expression read from right to left. Conditions with parentheses give the same result as before.
+
+16-12-2026, nightNR
+- Fixed: RESYNC found a new script file in a folder listed in [RESOURCES] only when spheretables.scp changed too. Now the folders are read at every resync.
+- Fixed: RESYNC kept looking for a script file moved to another folder in the old one ("Can't get stats info for file"), so its later changes weren't loaded until a restart. Now, when the old file is missing and one with the same name is found in a script folder, it's read from there.
+- Fixed: on Windows, each check for the existence of a file left a search handle open.
+
+16-12-2026, DavideRei
+- Fixed: a new item (e.g. SERV.NEWITEM) put straight into a container item stayed asleep even when it can hold a timer there (CAN_I_TIMER_CONTAINED, or ItemTimers in sphere.ini): it is created asleep and only CSector::MoveItemToSector woke it up, so its TIMER went down to 0 and @Timer never fired. It is now woken up when the container is awake; in a sleeping container (sleeping sector, offline char) it stays asleep until the container wakes up.
+
+17-12-2026, Mulambo
+- Fixed: invalid EC version detection when minor was > x.100.0
+- Fixed: settings hitpoints and damaging items with can flag CAN_I_DAMAGEABLE (#1260)
+- Fixed: stripping unicode characters in promtconsoleu (#529)
+- Fixed: hair and beard on corpses are not shown in item count when clicking the corpse (#1189, #1586)
+- Fixed: when using drol all command (or raise dead spell), hair and facial hair are removed instead of dropped on the ground
+- Fixed: `room.clients` and `region.clients` weren't loading proper number of online players (#1064)
+- Added: display unicode characters in Windows console (#363)
+
+17-12-2026, DavideRei
 - Changed: a melody played badly (Musicianship, Peacemaking, Provocation, Enticement) no longer cancels the skill at once: the skill goes on and fails at its end (@Fail, with its delay), so it can't be retried at once until played well. Interrupting it (war mode, moving, another skill) is a failure. With no instrument the skill is still cancelled at once.
 - Fixed: a negative ACTDIFF after the skill start cancelled the skill only when a @SkillStart or @Start trigger was used somewhere.
 - Fixed: ACTION=<skill> logged "Undefined keyword" when the skill was cancelled at its start.
