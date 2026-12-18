@@ -4380,3 +4380,6 @@ When setting a property like MORE to the a spell or skill defname, trying to rea
 - Fixed: when using drol all command (or raise dead spell), hair and facial hair are removed instead of dropped on the ground
 - Fixed: `room.clients` and `region.clients` weren't loading proper number of online players (#1064)
 - Added: display unicode characters in Windows console (#363)
+
+18-12-2026, Mulambo
+- Fixed: Archery resetting swing state with `COMBAT_STAYINRANGE` + `COMBAT_SWING_NORANGE` ini settings (#820)
