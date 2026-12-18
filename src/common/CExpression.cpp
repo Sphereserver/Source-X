@@ -2449,7 +2449,7 @@ bool CExpression::EvaluateConditionalQval(
     // Get the retval we want
     //	(we might as well work on the transformed original string, since at this point we don't care if we corrupt other arguments)
     tchar* ptcTemp = ppCmds[(fCondition ? 1 : 2)];
-    ParseScriptText(ptcTemp, Str_TempLength() - size_t(ptcTemp - ptcArgs), pContext, pScriptArgs, pSrc, 0);
+    ParseScriptText(ptcTemp, pArgsBuf->size() - size_t(ptcTemp - ptcArgs), pContext, pScriptArgs, pSrc, 0);
 
     refStrVal = ptcTemp;
     if (refStrVal.IsEmpty())
