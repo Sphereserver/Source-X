@@ -77,7 +77,7 @@ CClient::CClient(CNetState* state)
 	m_fUpdateStats = 0;
 
     m_timeLastSkillThrowing = 0;
-    m_pSkillThrowingTarg = nullptr;
+    m_uidSkillThrowingTarg.InitUID();
 	m_SkillThrowingAnimID = ITEMID_NOTHING;
 	m_SkillThrowingAnimHue = 0;
 	m_SkillThrowingAnimRender = 0;

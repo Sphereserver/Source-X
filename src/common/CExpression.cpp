@@ -827,7 +827,8 @@ int64 CExpression::GetSingle(lpctstr & refStrExpr)
 		if ( iIntrinsic >= 0 )
 		{
 			size_t iLen = strlen(sm_IntrinsicFunctions[iIntrinsic]);
-            if ( strchr("( ", refStrExpr[iLen]) )
+            // strchr finds the terminator too: an intrinsic name at the end of the expression must not skip past it.
+            if ( (refStrExpr[iLen] != '\0') && strchr("( ", refStrExpr[iLen]) )
 			{
                 refStrExpr += (iLen + 1);
 				tchar * pszArgsNext;
@@ -1326,7 +1327,10 @@ int64 CExpression::GetValMath(int64 iVal, lpctstr & refStrExpr )
 				g_Log.EventError("Evaluating math: Divide by 0\n");
 				break;
 			}
-            iVal /= iValSecond;
+            if (iValSecond == -1)
+                iVal = (llong)(0 - (ullong)iVal);	// INT64_MIN / -1 overflows (CPU exception): negate in unsigned, it wraps
+            else
+                iVal /= iValSecond;
 			break;
 
 		case '%':
@@ -1337,7 +1341,10 @@ int64 CExpression::GetValMath(int64 iVal, lpctstr & refStrExpr )
 				g_Log.EventError("Evaluating math: Modulo 0\n");
 				break;
 			}
-            iVal %= iValSecond;
+            if (iValSecond == -1)
+                iVal = 0;	// INT64_MIN % -1 overflows (CPU exception), and x % -1 is always 0
+            else
+                iVal %= iValSecond;
 			break;
 
 		case '^':
@@ -1358,7 +1365,13 @@ int64 CExpression::GetValMath(int64 iVal, lpctstr & refStrExpr )
 			{
                 ++refStrExpr;
                 iValSecond = GetVal(refStrExpr);
-                iVal >>= iValSecond;
+                if ((iValSecond < 0) || (iValSecond > 63))
+                {
+                    g_Log.EventError("Evaluating math: shift by %" PRId64 " (valid: 0-63)\n", (int64)iValSecond);
+                    iVal = 0;
+                }
+                else
+                    iVal >>= iValSecond;
 			}
 			else
 			{
@@ -1379,7 +1392,13 @@ int64 CExpression::GetValMath(int64 iVal, lpctstr & refStrExpr )
 			{
                 ++refStrExpr;
                 iValSecond = GetVal(refStrExpr);
-                iVal <<= iValSecond;
+                if ((iValSecond < 0) || (iValSecond > 63))
+                {
+                    g_Log.EventError("Evaluating math: shift by %" PRId64 " (valid: 0-63)\n", (int64)iValSecond);
+                    iVal = 0;
+                }
+                else
+                    iVal = (llong)((ullong)iVal << iValSecond);	// in unsigned: shifting a negative value left is undefined
 			}
 			else
 			{
@@ -1886,11 +1905,13 @@ static int GetRangeArgsPos(lpctstr & pExpr, lpctstr (&pArgPos)[kiRangeMaxArgs][2
 		if ( pExpr[0] == ',' )
 			++pExpr;	// ignore
 
-		if (++iQty >= kiRangeMaxArgs)
+		// Checked before counting this argument: the last one fits (kiRangeMaxArgs args, e.g. 48 value-weight couples).
+		if (iQty >= kiRangeMaxArgs)
 		{
 			g_Log.EventWarn("Exceeded maximum allowed number of arguments in a range (%d). Parsing HALTED.\n", kiRangeMaxArgs);
 			return iQty;
 		}
+		++iQty;
 
 		GETNONWHITESPACE(pExpr);
 		pArgPos[iQty-1][0] = pExpr;		// Position of the first character of the argument
@@ -1902,7 +1923,10 @@ static int GetRangeArgsPos(lpctstr & pExpr, lpctstr (&pArgPos)[kiRangeMaxArgs][2
 			{
 				++pExpr;
 				if (pExpr[0] == '\0')
+				{
+					pArgPos[iQty-1][1] = pExpr;	// not closed: it ends with the string, so that its length is valid
 					goto end_w_error;
+				}
 				else if (pExpr[0] == '{')
 					++iSubRanges;
 				else if (pExpr[0] == '}')
@@ -2008,8 +2032,13 @@ int64 CExpression::GetRangeNumber(lpctstr & refStrExpr)
         memcpy((void*)ptcToParse, pElementsStart[0][0], uiToParseLen * sizeof(tchar));
         ptcToParse[uiToParseLen] = '\0';
 
+        // A name (not a number) resolving to a resource id: {c_rat 1} is the weighted list "c_rat with weight 1", not a
+        //  range from the id of c_rat to 1 (a random number, as NEWNPC {c_rat 1} created).
+        const bool fFirstIsName = !IsSimpleNumberString(ptcToParse);
         lptstr pToParseCasted = static_cast<lptstr>(ptcToParse);
         int64 iValFirst = GetSingle(pToParseCasted);
+        if (fFirstIsName && (ResGetType((dword)iValFirst) != RES_UNKNOWN))
+            return iValFirst;
 
 		// Copy the second element in a new string
         uiToParseLen = std::min(
@@ -2098,7 +2127,7 @@ CSString CExpression::GetRangeString(lpctstr & refStrExpr)
     {
 		ASSERT(pElementsStart[0] != nullptr);
         const int iToParseLen = int(size_t(pElementsStart[0][1] - pElementsStart[0][0]));
-        return CSString(pElementsStart[0][0], iToParseLen - 1);
+        return CSString(pElementsStart[0][0], iToParseLen);	// the end is the char after the value: not - 1
     }
 
     // I guess weighted values
@@ -2118,7 +2147,9 @@ CSString CExpression::GetRangeString(lpctstr & refStrExpr)
 		//	break;	// Shouldn't really happen...
 
         // Copy the weight element in a new string
-        const size_t iToParseLen = size_t(pElementsStart[i][1] - pElementsStart[i][0]);
+        const size_t iToParseLen = std::min(
+            size_t(THREAD_STRING_LENGTH-1),
+            size_t(pElementsStart[i][1] - pElementsStart[i][0]));
         memcpy((void*)pToParse, pElementsStart[i][0], iToParseLen * sizeof(tchar));
         pToParse[iToParseLen] = '\0';
         lptstr pToParseCasted = reinterpret_cast<lptstr>(pToParse);
@@ -2206,7 +2237,11 @@ bool CExpression::EvaluateConditionalSingle(
     }
 
     ASSERT(len < Str_TempLength());
-    ptcSubexpr = Str_GetTemp();
+    // Don't use Str_GetTemp here: while parsing the subexpression we may call script functions, which can fire many triggers
+    //  (eg. moving a char sends tooltips -> @ClientTooltip on every item around), using enough temp strings to wrap around
+    //  the Str_GetTemp ring and overwrite this buffer while we are still parsing it.
+    auto pSubexprBuf = _pBufs->m_poolExprTextBufs.acquireUnique();
+    ptcSubexpr = pSubexprBuf->data();
     memcpy(ptcSubexpr, ptcParsingStart, len);
     ptcSubexpr[len] = '\0';
 
@@ -2384,7 +2419,10 @@ bool CExpression::EvaluateConditionalQval(
     ASSERT(pContext._pScriptObjI != nullptr);
 
     // Do NOT work on the original arguments, it WILL fuck up the original string!
-    tchar* ptcArgs = Str_GetTemp();
+    // Not using Str_GetTemp: the condition is evaluated (and may run script code) while ppCmds still points inside this buffer,
+    //  so a temp string ring wrap-around would overwrite the return values before we parse them.
+    auto pArgsBuf = _pBufs->m_poolExprTextBufs.acquireUnique();
+    tchar* ptcArgs = pArgsBuf->data();
     Str_CopyLimitNull(ptcArgs, ptcKey, Str_TempLength());
 
     // We only partially evaluated the QVAL parameters (it's a special case), so we need to parse the expressions (still have angular brackets at this stage)
@@ -2399,14 +2437,18 @@ bool CExpression::EvaluateConditionalQval(
 
     // Complete evaluation of the condition
     //  (do that in another string, since it may overwrite the arguments, which are written later in the same string).
-    tchar* ptcTemp = Str_GetTemp();
-    Str_CopyLimitNull(ptcTemp, ppCmds[0], Str_TempLength());
-    ParseScriptText(ptcTemp, pContext, pScriptArgs, pSrc, 0);
-    const bool fCondition = Exp_GetLLVal(ptcTemp);
+    bool fCondition;
+    {
+        auto pCondBuf = _pBufs->m_poolExprTextBufs.acquireUnique();
+        tchar* ptcCond = pCondBuf->data();
+        Str_CopyLimitNull(ptcCond, ppCmds[0], Str_TempLength());
+        ParseScriptText(ptcCond, pContext, pScriptArgs, pSrc, 0);
+        fCondition = Exp_GetLLVal(ptcCond);
+    }
 
     // Get the retval we want
     //	(we might as well work on the transformed original string, since at this point we don't care if we corrupt other arguments)
-    ptcTemp = ppCmds[(fCondition ? 1 : 2)];
+    tchar* ptcTemp = ppCmds[(fCondition ? 1 : 2)];
     ParseScriptText(ptcTemp, pContext, pScriptArgs, pSrc, 0);
 
     refStrVal = ptcTemp;
@@ -2521,6 +2563,10 @@ int CExpression::ParseScriptText(
         if (pContext._fParseScriptText_Brackets && (ch == '<'))
         {
             const tchar chNext = ptcResponse[i + 1];
+            // As for the first bracket: a '<' followed by a space or '=' is the < or <= operator (<EVAL <LOCAL.A> < 5>),
+            //  not a nested statement, which parsed what followed up to the end of the string.
+            if ((chNext != '<') && !IsAlnum(chNext))
+                continue;
             if (chNext == '<')
             {
                 // Nested angular brackets? like: <<SKILL>>
@@ -2576,6 +2622,8 @@ int CExpression::ParseScriptText(
                     -- pContext._iParseScriptText_Reentrant;
 
                     i += iLen;
+                    if (ptcResponse[i] == '\0')
+                        break;	// not closed: the ++i of the loop would go past the end of the string
                     continue;
                 }
 
@@ -2607,6 +2655,8 @@ int CExpression::ParseScriptText(
             --pContext._iParseScriptText_Reentrant;
 
             i += iLen;
+            if (ptcResponse[i] == '\0')
+                break;	// not closed: the ++i of the loop would go past the end of the string
             continue;
         }
 

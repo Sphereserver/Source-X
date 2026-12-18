@@ -1357,7 +1357,7 @@ void CClient::Event_VendorBuy(CChar* pVendor, const VendorItem* items, uint uiIt
                     pItemNew->SetTimeoutS(55000); //Growing timer.
                     pVendor->UpdateAnimate(ANIM_ATTACK_1H_SLASH);
                     m_pChar->Sound(SOUND_SNIP);
-                    break;
+                    goto do_consume;    // already equipped: don't put another copy in the backpack
                 }
                 default:
                     break;

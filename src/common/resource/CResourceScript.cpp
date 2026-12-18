@@ -62,16 +62,27 @@ bool CResourceScript::IsFirstCheck() const noexcept
     return (m_dwSize == UINT32_MAX && !m_dateChange.IsTimeValid());
 }
 
-void CResourceScript::ReSync()
+bool CResourceScript::ReSync()
 {
     ADDTOCALLSTACK("CResourceScript::ReSync");
     if ( !IsFirstCheck() && !CheckForChange() )
-        return;
+        return false;
     _fCacheToBeUpdated = true;
     if ( !Open() )
-        return;
+        return false;
     g_Cfg.LoadResourcesOpen( this, true );
     Close();
+    return true;
+}
+
+void CResourceScript::SetMovedPath(lpctstr ptcFilePath)
+{
+    ADDTOCALLSTACK("CResourceScript::SetMovedPath");
+    SetFilePath(ptcFilePath);
+
+    // Back to the "first check" state, so ReSync() reads the file even if its size and date are the same.
+    m_dwSize = UINT32_MAX;
+    m_dateChange.Init();
 }
 
 bool CResourceScript::Open( lpctstr pszFilename, uint wFlags )

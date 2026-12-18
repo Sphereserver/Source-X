@@ -16,6 +16,19 @@ CObjBase * CUID::ObjFindFromUID(dword dwPrivateUID, bool fInvalidateBeingDeleted
 	return pObj;
 }
 
+CObjBase * CUID::ObjFindFromScriptUID(dword dwPrivateUID) noexcept    // static
+{
+    // The world looks up only the index (UID_O_INDEX_MASK), so a UID saved by a script (in a tag, a list, a local...)
+    //  of an object that has been deleted can return another object that later took the same index.
+    // If that object is of another kind (an item in place of a char or vice versa) it isn't the one the script means:
+    //  return nullptr, so ISVALID is 0 and a property of the wrong kind (e.g. FLAGS of a char on an item) doesn't
+    //  raise "Can't resolve".
+    CObjBase *pObj = ObjFindFromUID(dwPrivateUID);
+    if (pObj && ((pObj->GetUID().GetPrivateUID() & UID_F_ITEM) != (dwPrivateUID & UID_F_ITEM)))
+        return nullptr;
+    return pObj;
+}
+
 CItem * CUID::ItemFindFromUID(dword dwPrivateUID, bool fInvalidateBeingDeleted) noexcept     // static
 {
     // Does item still exist or has it been deleted?

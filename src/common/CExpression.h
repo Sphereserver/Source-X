@@ -12,6 +12,7 @@
 
 #include "sphere_library/CSAssoc.h"
 #include "sphere_library/sobjpool.h"
+#include "sphere_library/sstringobjs.h"
 #include "CScriptParserBufs.h"
 #include "CVarDefMap.h"
 #include "ListDefContMap.h"
@@ -214,6 +215,17 @@ class CExpression
         static constexpr bool sm_allow_fallback_objects = false;
         using CSubExprStatesArenaPool_t = sl::ObjectPool<CSubExprStatesArena, sm_subexpr_pool_size, sm_allow_fallback_objects>;
         CSubExprStatesArenaPool_t m_poolCScriptExprSubStatesPool;
+
+        // Text buffers owned by a single evaluation (IF subexpressions, QVAL arguments).
+        // They must NOT come from Str_GetTemp: the text is still being parsed while script code runs
+        //  (function calls, triggers fired by them), and that code can use enough temporary strings to wrap
+        //  around the shared Str_GetTemp ring and overwrite the expression we are evaluating.
+        // Kept off the stack because evaluations nest (subexpressions, nested QVALs, nested triggers).
+        // The pool is per thread (each thread has its own CExpression); when it's exhausted it falls back to the heap.
+        using CExprTextBuf = std::array<tchar, THREAD_STRING_LENGTH>;
+        static constexpr uint sm_textbuf_pool_size = 32;
+        using CExprTextBufPool_t = sl::ObjectPool<CExprTextBuf, sm_textbuf_pool_size, true>;
+        CExprTextBufPool_t m_poolExprTextBufs;
     };
 
     std::unique_ptr<PrvBuffersPool> _pBufs;
