@@ -4387,6 +4387,7 @@ When setting a property like MORE to the a spell or skill defname, trying to rea
 - Fixed: ACTION=<skill> logged "Undefined keyword" when the skill was cancelled at its start.
 
 18-12-2026, DavideRei
+- Fixed: IF and QVAL conditions true or false at random when a function called in the condition used many temporary strings (e.g. a moveto firing @ClientTooltip on the items around): the text of the condition was in a Str_GetTemp buffer that got overwritten while still being parsed. The TRIGGER verb had the same problem with the trigger name.
 - Fixed: a char that already had a memory of its opponent (attacked first by it, so MEMORY_IRRITATEDBY, or hit by a pet sent by its owner) didn't get MEMORY_FIGHT when it attacked back: Attacker_Add adds the opponent to the attacker list before calling Memory_Fight_Start, which then returned at once as "already fighting". Without MEMORY_FIGHT the memory never checked the retreat, so walking away beyond MapViewRadar didn't remove the opponent from the attacker list (no @CombatDelete/@CombatEnd until AttackerTimeout) in mutual fights between players and with pets. The fight now also starts there: the battle point and the time of the memory are set again, as for a new memory.
 
 18-12-2026, Mulambo
