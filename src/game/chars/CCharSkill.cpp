@@ -688,11 +688,13 @@ bool CChar::Skill_MakeItem_Success()
 	tchar *pszMsg = Str_GetTemp();
 	word iSkillLevel = Skill_GetBase(Skill_GetActive());				// primary skill value.
 	CItemVendable *pItemVend = dynamic_cast<CItemVendable *>(pItem);		// cast CItemVendable for setting quality and exp later
+    // Regular item: quality is applied after the trigger.
+	bool fApplyQuality = false;
 
 	if ( m_atCreate.m_dwAmount != 1 )
 	{
 		if ( pItem->IsType(IT_SCROLL) )
-			pItem->m_itSpell.m_spelllevel = iSkillLevel;
+			quality = iSkillLevel;
 
 		const CItemBase *ptItemDef = CItemBase::FindItemBase(m_atCreate.m_iItemID);
 		ASSERT(ptItemDef);
@@ -712,7 +714,7 @@ bool CChar::Skill_MakeItem_Success()
 	else if ( pItem->IsType(IT_SCROLL) )
 	{
 		// scrolls have the skill level of the inscriber ?
-		pItem->m_itSpell.m_spelllevel = iSkillLevel;
+		quality = iSkillLevel;
 	}
 	else if ( pItem->IsType(IT_POTION) )
 	{
@@ -797,19 +799,7 @@ bool CChar::Skill_MakeItem_Success()
 				break;
 		}
 
-		if ( pItemVend )	// check that the item is vendable before setting quality
-			pItemVend->SetQuality((word)quality);
-
-		if ( (iSkillLevel > 999) && (quality > 175) && !IsSetOF(OF_NoItemNaming) )
-		{
-			// A GM made this, and it is of high quality
-			tchar *szNewName = Str_GetTemp();
-			snprintf(szNewName, Str_TempLength(), g_Cfg.GetDefaultMsg(DEFMSG_GRANDMASTER_MARK), pItem->GetName(), GetName());
-			pItem->SetName(szNewName);
-
-			// TO-DO: before enable CRAFTEDBY we must find away to properly clear CRAFTEDBY value on all items when chars got deleted
-			//pItem->SetDefNum("CRAFTEDBY", GetUID());
-		}
+		fApplyQuality = true;
 	}
 
 	// Item goes into ACT of player
@@ -826,6 +816,7 @@ bool CChar::Skill_MakeItem_Success()
         iRet = OnTrigger(CTRIG_SkillMakeItem, pScriptArgs, this);
 
         notify = pScriptArgs->m_VarsLocal.GetKeyNum("Notify") ? true : false;
+        quality = static_cast<int>(pScriptArgs->m_iN2);
 	}
 	m_Act_UID = uidOldAct;		// restore
 
@@ -847,6 +838,30 @@ bool CChar::Skill_MakeItem_Success()
 		}
 		if ( *pszMsg )
 			SysMessage(pszMsg);
+	}
+
+	// Apply the final quality (after the trigger had a chance to change it).
+	if (pItem->IsType(IT_SCROLL))
+	{
+	    // For scrolls, quality is the spell power.
+		quality = std::max(quality, 0);
+		pItem->m_itSpell.m_spelllevel = static_cast<word>(quality);
+	}
+	else if (fApplyQuality)
+	{
+		if ( pItemVend )	// check that the item is vendable before setting quality
+			pItemVend->SetQuality((word)quality);
+
+		if ( (iSkillLevel > 999) && (quality > 175) && !IsSetOF(OF_NoItemNaming) )
+		{
+			// A GM made this, and it is of high quality
+			tchar *szNewName = Str_GetTemp();
+			snprintf(szNewName, Str_TempLength(), g_Cfg.GetDefaultMsg(DEFMSG_GRANDMASTER_MARK), pItem->GetName(), GetName());
+			pItem->SetName(szNewName);
+
+			// TO-DO: before enable CRAFTEDBY we must find away to properly clear CRAFTEDBY value on all items when chars got deleted
+			//pItem->SetDefNum("CRAFTEDBY", GetUID());
+		}
 	}
 
 	// Experience gains on crafting.
@@ -891,6 +906,9 @@ bool CChar::Skill_MakeItem( ITEMID_TYPE id, CUID uidTarg, SKTRIG_TYPE stage, boo
 	//
 	// ARGS:
 	//  uidTarg = item targeted to try to make this (this item should be used to make somehow).
+	//  iReplicationQty = amount to make. < 0 means "not specified": at SKTRIG_START, items with
+	//                    CAN_I_REPLICATE use the amount of the targeted stack, others use 1.
+	//                    ResourceConsume(fTest) then clamps it to what the resources allow.
 	// Skill_GetActive()
 	//
 	// RETURN:
@@ -921,11 +939,27 @@ bool CChar::Skill_MakeItem( ITEMID_TYPE id, CUID uidTarg, SKTRIG_TYPE stage, boo
 	if ( pItemDragging )
 		ItemBounce(pItemDragging);
 
+    // Resolve the quantity here. SUCCESS/FAIL must reuse the amount stored at START (the targeted stack may have changed or vanished by then).
+	if (stage == SKTRIG_START)
+	{
+	    // Not specified by the script.
+		if (iReplicationQty < 0)
+		{
+			iReplicationQty = 1;
+			if (pItemDef->Can(CAN_I_REPLICATE) && pItemTarg)
+			{
+				iReplicationQty = static_cast<int>(pItemTarg->GetAmount());
+			}
+		}
+	    // Clamp so we don't overflow.
+		iReplicationQty = std::min<int>(iReplicationQty, UINT16_MAX);
+	}
+
+	// Test or consume the needed resources.
 	iReplicationQty = ResourceConsume(&(pItemDef->m_BaseResources), iReplicationQty, (stage != SKTRIG_SUCCESS));
 	if ( !iReplicationQty )
 		return false;
 
-	// Test or consume the needed resources.
 	if ( stage == SKTRIG_FAIL )
 	{
 		// If fail only consume part of them.
@@ -1790,7 +1824,14 @@ int CChar::Skill_Musicianship( SKTRIG_TYPE stage )
     // Slayer instruments will increase your success chance by 20% when used on the creatures it is meant for;
     // Slayer instruments will decrease your success chance by 20% when used on the creatures from its opposing group
 	if ( stage == SKTRIG_START )
-		return Use_PlayMusic( m_Act_UID.ItemFind(), g_Rand.GetVal(90));	// How difficult? 1-1000. If no instrument, it immediately fails
+	{
+		const int iRet = Use_PlayMusic( m_Act_UID.ItemFind(), g_Rand.GetVal(90));	// How difficult? 1-1000
+		if (iRet == -2)
+			return -SKTRIG_ABORT;	// no instrument: cancelled at once
+		if (iRet < 0)
+			return -SKTRIG_FAIL;	// played badly: the skill goes on and fails at its end
+		return iRet;
+	}
 
 	return 0;
 }
@@ -1834,8 +1875,10 @@ int CChar::Skill_Peacemaking( SKTRIG_TYPE stage )
 
 			// Basic skill check.
 			int iDifficulty = Use_PlayMusic(pInstrument, g_Rand.GetVal(40));
-			if (iDifficulty < 0)	// no instrument or played badly: immediate fail
+			if (iDifficulty == -2)	// no instrument: cancelled at once
 				return -SKTRIG_ABORT;
+			if (iDifficulty < 0)	// played badly: the skill goes on and fails at its end
+				return -SKTRIG_FAIL;
 
 			if ( !iDifficulty )
 				iDifficulty = g_Rand.GetVal(40);	// Depend on evil of the creatures here.
@@ -1960,8 +2003,10 @@ int CChar::Skill_Enticement( SKTRIG_TYPE stage )
             // Slayer instruments will decrease your success chance by 20% when used on the creatures from its opposing group
 
 			int iDifficulty = Use_PlayMusic(pInstrument, g_Rand.GetVal(iBaseDiff));	// How difficult? 1-100 (use RandBell). If no instrument, it immediately fails
-			if (iDifficulty < 0)	// no instrument or played badly: immediate fail
+			if (iDifficulty == -2)	// no instrument: cancelled at once
 				return -SKTRIG_ABORT;
+			if (iDifficulty < 0)	// played badly: the skill goes on and fails at its end
+				return -SKTRIG_FAIL;
 
 			if ( !iDifficulty )
 				iDifficulty = g_Rand.GetVal(40);	// Depend on evil of the creatures here.
@@ -2075,8 +2120,10 @@ int CChar::Skill_Provocation(SKTRIG_TYPE stage)
             // Slayer instruments will decrease your success chance by 20% when used on the creatures from its opposing group
 
 			int iDifficulty = Use_PlayMusic(pInstrument, g_Rand.GetVal(iBaseDiff));	// How difficult? 1-100 (use RandBell). If no instrument, it immediately fails
-			if (iDifficulty < 0)	// no instrument or played badly: immediate fail
+			if (iDifficulty == -2)	// no instrument: cancelled at once
 				return -SKTRIG_ABORT;
+			if (iDifficulty < 0)	// played badly: the skill goes on and fails at its end
+				return -SKTRIG_FAIL;
 
 			if ( !iDifficulty )
 				iDifficulty = pCharProv->Stat_GetAdjusted(STAT_INT);	// Depend on evil of the creature.
@@ -3109,7 +3156,7 @@ int CChar::Skill_MakeItem( SKTRIG_TYPE stage )
 	}
 	if ( stage == SKTRIG_FAIL )
 	{
-		Skill_MakeItem( m_atCreate.m_iItemID, m_Act_UID, SKTRIG_FAIL );
+		Skill_MakeItem( m_atCreate.m_iItemID, m_Act_UID, SKTRIG_FAIL, false, (m_atCreate.m_dwAmount ? m_atCreate.m_dwAmount : 1) );
 		return 0;
 	}
 	ASSERT(0);
@@ -3806,6 +3853,11 @@ void CChar::Skill_Fail( bool fCancel )
 		Skill_Cleanup();
 		return;
 	}
+
+	// Bound to fail, and the player knows it already (a melody played badly): interrupting it (war mode, moving,
+	//  another skill) is a failure, else it could be retried at once until the melody is played well.
+	if ( fCancel && (m_Act_Difficulty == -SKTRIG_FAIL) )
+		fCancel = false;
 
 	if ( m_Act_Difficulty > 0 )
 		m_Act_Difficulty = -m_Act_Difficulty;
@@ -4525,8 +4577,8 @@ bool CChar::Skill_Start( SKILL_TYPE skill, int iDifficultyIncrease )
 
 		if ( IsTrigUsed(TRIGGER_SKILLSTART) )
 		{
-			//If we are using a combat skill and m_Act_Difficult(actdiff) is < 0 combat will be blocked.
-            if ( (Skill_OnCharTrigger(skill, CTRIG_SkillStart, pScriptArgs) == TRIGRET_RET_TRUE) || (m_Act_Difficulty < 0) )
+			// ACTDIFF < 0: see Skill_IsCancelledAtStart.
+            if ( (Skill_OnCharTrigger(skill, CTRIG_SkillStart, pScriptArgs) == TRIGRET_RET_TRUE) || Skill_IsCancelledAtStart() )
 			{
 				Skill_Cleanup();
 				return false;
@@ -4537,14 +4589,19 @@ bool CChar::Skill_Start( SKILL_TYPE skill, int iDifficultyIncrease )
 
 		if ( IsTrigUsed(TRIGGER_START) )
 		{
-			//If we are using a combat skill and m_Act_Difficulty(actdiff) is < 0 combat will be blocked.
-            if ( (Skill_OnTrigger(skill, SKTRIG_START, pScriptArgs) == TRIGRET_RET_TRUE) || (m_Act_Difficulty < 0) )
+			// ACTDIFF < 0: see Skill_IsCancelledAtStart.
+            if ( (Skill_OnTrigger(skill, SKTRIG_START, pScriptArgs) == TRIGRET_RET_TRUE) || Skill_IsCancelledAtStart() )
 			{
 				Skill_Cleanup();
 				return false;
 			}
             sound = (SOUND_TYPE)(pScriptArgs->m_VarsLocal.GetKeyNum("Sound"));
             anim = (ANIM_TYPE)(pScriptArgs->m_VarsLocal.GetKeyNum("Anim"));
+		}
+		if ( Skill_IsCancelledAtStart() )	// also with no @SkillStart/@Start trigger
+		{
+			Skill_Cleanup();
+			return false;
 		}
         iWaitTime = (int)pScriptArgs->m_iN2;
 	    m_Act_Effect = static_cast<int>(pScriptArgs->m_VarsLocal.GetKeyNum("Effect"));

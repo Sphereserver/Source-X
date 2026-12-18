@@ -43,7 +43,8 @@ public:
     CResourceScript& operator=(const CResourceScript& other) = delete;
 
     bool IsFirstCheck() const noexcept;
-    void ReSync();
+    bool ReSync();      // Returns true if the file was read again.
+    void SetMovedPath(lpctstr ptcFilePath);     // The file is now in another folder: the next ReSync reads it from there.
     virtual bool Open( lpctstr pszFilename = nullptr, uint wFlags = OF_READ ) override;
     virtual void Close() override;
     virtual void CloseForce() override;

@@ -151,6 +151,7 @@ CItem::CItem( ITEMID_TYPE id, CItemBase * pItemDef ) :
 	m_CanUse = pItemDef->m_CanUse;
 	m_wAmount = 1;
 	m_containedGridIndex = 0;
+	_fUnequipping = false;
 	m_dwDispIndex = ITEMID_NOTHING;
 
 
@@ -1591,6 +1592,15 @@ bool CItem::MoveTo(const CPointMap& pt, bool fForceFix) // Put item on the groun
 
 	CSector * pSector = pt.GetSector();
 	ASSERT( pSector );
+
+	// If it's equipped, fire @Unequip before removing it from the char.
+	const CItemUnequipGuard unequipGuard(this, nullptr);
+	if (unequipGuard.IsItemMoved())
+	{
+		// The script moved or removed it: leave it where it is now.
+		return false;
+	}
+
 	pSector->MoveItemToSector(this);	// This also awakes the item
 
 	// Is this area too complex ?
@@ -1680,7 +1690,11 @@ bool CItem::MoveToCheck( const CPointMap & pt, CChar * pCharMover )
     // If i have changed the container via scripts, we shouldn't change item's position again here
     if (pCont == GetContainer())
     {
-        MoveTo(ptNewPlace);
+        if (!MoveTo(ptNewPlace))
+        {
+            // Moved elsewhere (or removed) by its @Unequip trigger.
+            return false;
+        }
     }
 	Update();
 
@@ -2898,7 +2912,7 @@ bool CItem::r_WriteVal( lpctstr ptcKey, CSString & sVal, CTextConsole * pSrc, bo
             sVal.FormatVal(dword_low_word(m_itNormal.m_more1));
 			break;
 		case IC_HITPOINTS:
-            sVal.FormatVal( IsTypeArmorWeapon() ? m_itArmor.m_wHitsCur : 0 );
+	        sVal.FormatVal((IsTypeArmorWeapon() || Can(CAN_I_DAMAGEABLE)) ? m_itArmor.m_wHitsCur : 0);
 			break;
 		case IC_ID:
 			fDoDefault = true;
@@ -3371,9 +3385,9 @@ bool CItem::r_LoadVal( CScript & s ) // Load an item Script
 			}
 			break;
 		case IC_HITPOINTS:
-			if ( !IsTypeArmorWeapon() )
+	        if (!IsTypeArmorWeapon() && !Can(CAN_I_DAMAGEABLE))
 			{
-				DEBUG_ERR(("Item:Hitpoints assigned for non-weapon %s\n", GetResourceName()));
+				DEBUG_ERR(("Item:Hitpoints assigned for non-weapon, non-armor or non-damageable %s\n", GetResourceName()));
 				return false;
 			}
             m_itArmor.m_wHitsCur = m_itArmor.m_wHitsMax = s.GetArgWVal();
@@ -4053,6 +4067,18 @@ bool CItem::SetType(IT_TYPE type, bool fPreCheck)
     }
 
 	return true;
+}
+
+bool CItem::IsTypeHair() const noexcept
+{
+    switch(m_type)
+    {
+        case IT_HAIR:
+        case IT_BEARD:
+            return true;
+        default:
+            return false;
+    }
 }
 
 bool CItem::IsTypeLit() const
@@ -5872,7 +5898,7 @@ int CItem::OnTakeDamage( int iDmg, CChar * pSrc, DAMAGE_TYPE uType )
 	if ( iDmg <= 0 )
 		return 0;
 
-    const bool fHasMaxHits = IsTypeArmorWeapon();
+    const bool fHasMaxHits = IsTypeArmorWeapon() || Can(CAN_I_DAMAGEABLE);
     if (fHasMaxHits && (m_itArmor.m_wHitsMax > 0))
     {
         const int64 iSelfRepair = GetDefNum("SELFREPAIR", true);

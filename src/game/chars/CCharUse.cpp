@@ -596,7 +596,7 @@ bool CChar::Use_Train_ArcheryButte( CItem * pButte, bool fSetup )
 	if ( m_pClient && (skill == SKILL_THROWING) )		// throwing weapons also have anim of the weapon returning after throw it
 	{
 		m_pClient->m_timeLastSkillThrowing = CWorldGameTime::GetCurrentTime().GetTimeRaw();
-		m_pClient->m_pSkillThrowingTarg = pButte;
+		m_pClient->m_uidSkillThrowingTarg = pButte->GetUID();
 		m_pClient->m_SkillThrowingAnimID = AnimID;
 		m_pClient->m_SkillThrowingAnimHue = AnimHue;
 		m_pClient->m_SkillThrowingAnimRender = AnimRender;
@@ -1612,7 +1612,7 @@ int CChar::Do_Use_Item(CItem *pItem, bool fLink)
 			return false;
 	}
 
-    CCSpawn *pSpawn = GetSpawn();
+    CCSpawn *pSpawn = pItem->GetSpawn();	// the spawn of the item, not of the char using it
 	if (pSpawn)
 		pSpawn->DelObj(pItem->GetUID());    // remove this item from it's spawn when DClicks it
 

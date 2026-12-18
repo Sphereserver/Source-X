@@ -760,10 +760,10 @@ char CChar::GetFixZ( const CPointMap& pt, uint64 uiBlockFlags)
 	const short iZClimbed = pt.m_z + m_zClimbHeight;
     const height_t uiHeightMount = GetHeightMount( false );
 
-	const int iBlockMaxHeight = std::max(int(iZClimbed + uiHeightMount), int(INT8_MAX));
-	const height_t uiClimbHeight = height_t(std::max(short(iZClimbed + 2), short(UINT8_MAX)));
+	const int iBlockMaxHeight = static_cast<int>(iZClimbed) + static_cast<int>(uiHeightMount);
+	const int iClimbHeight = std::clamp(static_cast<int>(iZClimbed) + 2, UO_SIZE_MIN_Z, UO_SIZE_Z);
 
-	CServerMapBlockingState block(uiBlockFlags, pt.m_z, iBlockMaxHeight, uiClimbHeight, uiHeightMount);
+	CServerMapBlockingState block(uiBlockFlags, pt.m_z, iBlockMaxHeight, static_cast<int8_t>(iClimbHeight), uiHeightMount);
 	CWorldMap::GetFixPoint(pt, block);
 
 	uiBlockFlags = block.m_Bottom.m_uiBlockFlags;
@@ -787,7 +787,8 @@ char CChar::GetFixZ( const CPointMap& pt, uint64 uiBlockFlags)
 			{
 				if ( block.m_Bottom.m_dwTile > TERRAIN_QTY )
 				{
-					if ( block.m_Bottom.m_z > uiClimbHeight) // Too high to climb.
+					// Too high to climb.
+					if (block.m_Bottom.m_z > iClimbHeight)
 						return pt.m_z;
 				}
 				else
@@ -3748,7 +3749,8 @@ bool CChar::r_LoadVal( CScript & s )
 			SKILL_TYPE skillKey = g_Cfg.FindSkillKey(argStr);
 			if ( (skillKey == SKILL_NONE) && (s.GetArgVal() != -1) && !IsSkillNPC(skillKey) )
 				g_Log.EventError("Invalid skill key: %s\n", argStr);
-			return Skill_Start(skillKey);
+			Skill_Start(skillKey);	// a skill cancelled at its start isn't an invalid keyword
+			return true;
 		}
 		case CHC_ACTIONEFFECT:
 			m_Act_Effect = s.GetArgVal();
@@ -4732,7 +4734,8 @@ bool CChar::r_Verb( CScript &s, CTextConsole * pSrc ) // Execute command from sc
 			Str_CopyLimitNull( psTmp, s.GetArgRaw(), Str_TempLength() );
 			GETNONWHITESPACE( psTmp );
 			tchar * ttVal[2];
-			int iTmp = 1;
+		    // Quantity not specified by the script (let Skill_MakeItem decide).
+			int iTmp = -1;
 			const int iArg = Str_ParseCmds( psTmp, ttVal, ARRAY_COUNT( ttVal ), " ,\t" );
 			if (!iArg)
 			{
