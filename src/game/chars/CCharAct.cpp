@@ -5059,8 +5059,12 @@ TRIGRET_TYPE CChar::CheckLocationEffects(bool fStanding)
         }
         else if (g_Cfg.IsSkillFlag(iSkillActive, SKF_FIGHT) && g_Cfg.IsSkillFlag(iSkillActive, SKF_RANGED) && !IsSetCombatFlags(COMBAT_ARCHERYCANMOVE) && !IsStatFlag(STATF_ARCHERCANMOVE))
         {
-            // Keep timer active holding the swing action until the char stops moving
-            m_atFight.m_iWarSwingState = WAR_SWING_EQUIPPING;
+            // Moving prevents shooting, but must NOT reset the swing built up so far. Only abort a swing animation that is already in progress; keep the stored swing (READY).
+            if (m_atFight.m_iWarSwingState == WAR_SWING_SWINGING)
+            {
+                m_atFight.m_iWarSwingState = WAR_SWING_READY;
+            }
+            // Keep timer active holding the swing action until the char stops moving.
             _SetTimeoutD(1);
         }
 
