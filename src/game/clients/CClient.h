@@ -91,7 +91,7 @@ struct CMenuItem 	    // describe a menu item.
 	word m_color;
 	CSString m_sText;
 
-	bool ParseLine( tchar * pszArgs, CScriptObj * pObjBase, CTextConsole * pSrc );
+	bool ParseLine( tchar * pszArgs, size_t uiArgsCap, CScriptObj * pObjBase, CTextConsole * pSrc );
 };
 
 

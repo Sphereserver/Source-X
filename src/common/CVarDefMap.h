@@ -82,6 +82,11 @@ private:
 public:
 	static const char *m_sClassName;
 
+	// Max length of the value (TAG, VAR, LOCAL, DEF...), when it's created or changed: longer values are truncated.
+	//  A saved tag is a line "TAG.<name>=\"<value>\"" read and written up to SCRIPT_MAX_LINE_LEN (4096) chars, with a name
+	//  up to EXPRESSION_MAX_KEY_LEN (128): 4096 - 4 - 128 - 3 = 3961, rounded down.
+	static constexpr size_t kuiMaxValLen = 3900;
+
 	CVarDefContStr( lpctstr ptcKey, lpctstr pszVal );
 	explicit CVarDefContStr( lpctstr ptcKey );
 	virtual ~CVarDefContStr() = default;

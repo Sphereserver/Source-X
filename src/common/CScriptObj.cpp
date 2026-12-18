@@ -1905,7 +1905,8 @@ TRIGRET_TYPE CScriptObj::OnTriggerLoopGeneric(CScript& s, int iType, CScriptTrig
 	else
 	{
         context = {._pScriptObjI = this};
-        expr_parser.ParseScriptText(s.GetArgStr(), context, pScriptArgs, pSrc, 0);
+        tchar* ptcArgs = s.GetArgStr();
+        expr_parser.ParseScriptText(ptcArgs, s.GetKeyBufferCapacityFrom(ptcArgs), context, pScriptArgs, pSrc, 0);
 	}
 
 
@@ -2218,7 +2219,7 @@ TRIGRET_TYPE CScriptObj::OnTriggerLoopForCharSpecial(CScript& s, SK_TYPE iCmd, C
             CExpression& expr_parser = CExpression::GetExprParser();
             CScriptExprContext context = {._pScriptObjI = this};
 
-            expr_parser.ParseScriptText(s.GetArgRaw(), context, pScriptArgs, pSrc, 0);
+            expr_parser.ParseScriptText(s.GetArgRaw(), s.GetKeyBufferCapacityFrom(s.GetArgRaw()), context, pScriptArgs, pSrc, 0);
 			if (iCmd == SK_FORCHARLAYER)
                 iRet = pCharThis->OnCharTrigForLayerLoop(s, pScriptArgs, pSrc, pResult, (LAYER_TYPE)s.GetArgVal());
 			else
@@ -2258,7 +2259,7 @@ TRIGRET_TYPE CScriptObj::OnTriggerLoopForCont(CScript& s, CScriptTriggerArgsPtr 
 
             CExpression& expr_parser = CExpression::GetExprParser();
             CScriptExprContext context = {._pScriptObjI = this};
-            expr_parser.ParseScriptText(ptcOrigValue, context, pScriptArgs, pSrc, 0);
+            expr_parser.ParseScriptText(ptcOrigValue, tsOrigValue.capacity(), context, pScriptArgs, pSrc, 0);
 
 			CUID pCurUid(Exp_GetDWVal(ptcOrigValue));
 			if (pCurUid.IsValidUID())
@@ -2337,7 +2338,7 @@ TRIGRET_TYPE CScriptObj::OnTriggerLoopForContSpecial(CScript& s, SK_TYPE iCmd, C
 
     TemporaryString tsParsedArg0;
     Str_CopyLimitNull(tsParsedArg0.buffer(), ppArgs[0], tsParsedArg0.capacity());
-    if (expr_parser.ParseScriptText(tsParsedArg0.buffer(), context, pScriptArgs, pSrc, 0) <= 0)
+    if (expr_parser.ParseScriptText(tsParsedArg0.buffer(), tsParsedArg0.capacity(), context, pScriptArgs, pSrc, 0) <= 0)
     {
         g_Log.EventError("FORCONT[id/type] called on container 0%x with incorrect argument 0.\n", (dword)pObjCont->GetUID());
         iRet = OnTriggerRun(s, TRIGRUN_SECTION_FALSE, pScriptArgs, pSrc, pResult);
@@ -2349,7 +2350,7 @@ TRIGRET_TYPE CScriptObj::OnTriggerLoopForContSpecial(CScript& s, SK_TYPE iCmd, C
     if (ppArgs[1] != nullptr)
     {
         Str_CopyLimitNull(tsParsedArg1.buffer(), ppArgs[1], tsParsedArg0.capacity());
-        if (expr_parser.ParseScriptText(tsParsedArg1.buffer(), context, pScriptArgs, pSrc, 0) <= 0)
+        if (expr_parser.ParseScriptText(tsParsedArg1.buffer(), tsParsedArg1.capacity(), context, pScriptArgs, pSrc, 0) <= 0)
         {
             g_Log.EventError("FORCONT[id/type] called on container 0%x with incorrect argument 1.\n", (dword)pObjCont->GetUID());
             iRet = OnTriggerRun(s, TRIGRUN_SECTION_FALSE, pScriptArgs, pSrc, pResult);
@@ -2545,13 +2546,13 @@ jump_in:
                         Str_CopyLimitNull  (tsBuf.buffer(), s.GetKey(),     tsBuf.capacity());
                         Str_ConcatLimitNull(tsBuf.buffer(), " ",            tsBuf.capacity());
                         Str_ConcatLimitNull(tsBuf.buffer(), s.GetArgRaw(),  tsBuf.capacity());
-                        expr_parser.ParseScriptText(tsBuf.buffer(), context, pScriptArgs, pSrc, 0);
+                        expr_parser.ParseScriptText(tsBuf.buffer(), tsBuf.capacity(), context, pScriptArgs, pSrc, 0);
 
 						s.ParseKey(tsBuf.buffer());
 					}
 					else
 					{
-                        expr_parser.ParseScriptText( s.GetArgRaw(), context, pScriptArgs, pSrc, 0);
+                        expr_parser.ParseScriptText( s.GetArgRaw(), s.GetKeyBufferCapacityFrom(s.GetArgRaw()), context, pScriptArgs, pSrc, 0);
 					}
 				}
 		}
