@@ -843,6 +843,13 @@ public:
         return m_type;
     }
 	bool SetType( IT_TYPE type, bool fPreCheck = true );
+
+    /**
+    * Checks, whether item has type of hair or facial hair (t_hair / t_beard)
+    *
+    * @return True if so, false otherwise.
+    */
+    bool IsTypeHair() const noexcept;
 	bool IsTypeLit() const;
 	bool IsTypeBook() const;
 	bool IsTypeSpellbook() const;

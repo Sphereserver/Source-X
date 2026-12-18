@@ -553,7 +553,12 @@ void CContainer::ContentsDump( const CPointMap &pt, uint64 iAttrLeave )
 	for (size_t i = 0; i < GetContentCount(); )
 	{
 		CItem* pItem = static_cast<CItem*>(GetContentIndex(i));
-		if ( pItem->IsAttr(iAttrLeave) )	// hair and newbie stuff.
+	    // Delete hair and facial, don't dump them on the ground.
+	    if (pItem->IsTypeHair())
+	    {
+	        pItem->Delete();
+	    }
+		if ( pItem->IsAttr(iAttrLeave) )	// newbie stuff.
 		{
 			++i;
 			continue;

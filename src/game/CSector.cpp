@@ -1023,6 +1023,31 @@ void CSector::MoveItemToSector( CItem * pItem )
     }
 }
 
+void CSector::CheckSaveParity(CChar* pChar)
+{
+    ADDTOCALLSTACK("CSector::CheckSaveParity");
+    // pChar is not yet in any char list of this sector.
+    if ((pChar->IsStatFlag( STATF_SAVEPARITY ) != m_fSaveParity) && g_World.IsSaving())
+    {
+        // Write the sector out now, before the char is added.
+        if (m_fSaveParity != g_World.m_fSaveParity)
+        {
+            r_Write();
+            return;
+        }
+
+        // The sector has already been saved: save the char.
+        if (pChar->m_pPlayer)
+        {
+            pChar->r_WriteParity(g_World.m_FilePlayers);
+        }
+        else
+        {
+            pChar->r_WriteParity(g_World.m_FileWorld);
+        }
+    }
+}
+
 bool CSector::MoveCharToSector( CChar * pChar )
 {
 	ADDTOCALLSTACK("CSector::MoveCharToSector");
@@ -1033,26 +1058,8 @@ bool CSector::MoveCharToSector( CChar * pChar )
 	if (IsCharActiveIn(pChar))
 		return false;
 
-	// Check my save parity vs. this sector's
-	if ( pChar->IsStatFlag( STATF_SAVEPARITY ) != m_fSaveParity )
-	{
-		if ( g_World.IsSaving())
-		{
-			if ( m_fSaveParity == g_World.m_fSaveParity )
-			{
-				// Save out the CChar now. the sector has already been saved.
-				if ( pChar->m_pPlayer )
-					pChar->r_WriteParity(g_World.m_FilePlayers);
-				else
-					pChar->r_WriteParity(g_World.m_FileWorld);
-			}
-			else
-			{
-				// We need to write out this CSector now. (before adding client)
-				r_Write();
-			}
-		}
-	}
+	// Check my save parity vs. this sector's.
+    CheckSaveParity(pChar);
 
     // Send new weather and light for this sector
     CClient *pClient = pChar->GetClientActive();
