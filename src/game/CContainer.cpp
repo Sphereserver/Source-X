@@ -156,28 +156,38 @@ void CContainer::ContentAddPrivate( CItem *pItem )
 		{
             // If the behavior is not enabled globally (ini flag) or per-item (with the can flag),
             //  prevent the timer from firing if the item is inside a container-type item.
-            if (!pItem->IsSleeping() && !pItem->_CanHoldTimer())
+            if (!pItem->_CanHoldTimer())
 			{
-				pItem->GoSleep();
+				if (!pItem->IsSleeping())
+					pItem->GoSleep();
+			}
+			else if (pItem->IsSleeping() && !pThisObj->IsSleeping())
+			{
+				// The item can hold a timer here (ItemTimers in sphere.ini or CAN_I_TIMER_CONTAINED): wake it up if the
+				//  container is awake. A new item (e.g. SERV.NEWITEM) is created asleep and only CSector::MoveItemToSector
+				//  wakes it, so one put straight into a container stayed asleep and its TIMER never fired @Timer.
+				// A sleeping container (in a sleeping sector, or on an offline char, also during the world load) leaves it
+				//  asleep: it will be woken by CContainer::_GoAwake together with the container.
+				pItem->GoAwake();
 			}
 			pItem->SetDecayTime(-1);
 		}
 		else
 		{
-			// It's a char
-			if (pThisObj->IsSleeping())
+			// It's a char.
+			// CAN_O_NOSLEEP items stay awake even on a sleeping char (offline, or in a sleeping sector), as in
+			//  CContainer::_GoSleep and CSector item handling. Without this, a CAN_O_NOSLEEP memory reloaded from
+			//  the save onto an offline char was put to sleep, and its timer did not fire until the owner logged in.
+			if (pThisObj->IsSleeping() && !pItem->_CanTick(true))
 			{
 				if (!pItem->IsSleeping())
 				{
 					pItem->GoSleep();
 				}
 			}
-			else
+			else if (pItem->IsSleeping())
 			{
-				if (pItem->IsSleeping())
-				{
-					pItem->GoAwake();
-				}
+				pItem->GoAwake();
 			}
 		}
 	}
@@ -543,7 +553,12 @@ void CContainer::ContentsDump( const CPointMap &pt, uint64 iAttrLeave )
 	for (size_t i = 0; i < GetContentCount(); )
 	{
 		CItem* pItem = static_cast<CItem*>(GetContentIndex(i));
-		if ( pItem->IsAttr(iAttrLeave) )	// hair and newbie stuff.
+	    // Delete hair and facial, don't dump them on the ground.
+	    if (pItem->IsTypeHair())
+	    {
+	        pItem->Delete();
+	    }
+		if ( pItem->IsAttr(iAttrLeave) )	// newbie stuff.
 		{
 			++i;
 			continue;

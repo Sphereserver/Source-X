@@ -136,7 +136,7 @@ public:
     * @brief Get the record count of the list.
     * @return The record count of the list.
     */
-    inline size_t GetContentCount() const noexcept;
+    virtual size_t GetContentCount() const noexcept;
     ///@}
 
     /** @name Element Access:
@@ -215,11 +215,6 @@ cont_reversed<BASECONT> CSObjCont::GetIterationSafeContReverse() const noexcept
 bool CSObjCont::IsContainerEmpty() const noexcept
 {
     return _Contents.empty();
-}
-
-size_t CSObjCont::GetContentCount() const noexcept
-{
-    return _Contents.size();
 }
 
 CSObjContRec* CSObjCont::GetContentIndex(size_t i) const noexcept

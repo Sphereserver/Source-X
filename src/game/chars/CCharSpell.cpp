@@ -1989,7 +1989,11 @@ bool CChar::Spell_Equip_OnTick( CItem * pItem )
 			}
 
 			int iSpellPower = (int)(g_Rand.GetLLVal2((int64)iLevel - 2, (int64)iLevel + 1));
-			iEffect = iSpellPower * ( 3 - ( (Stat_GetBase(STAT_DEX) / Stat_GetAdjusted(STAT_DEX) ) * 2));
+			// 3 - (Cur Stamina / Max Stamina x 2), as described above: it was base DEX / adjusted DEX, which divided by zero
+			//  with the adjusted DEX at 0 and didn't depend on the stamina.
+			const int iStamMax = Stat_GetMaxAdjusted(STAT_DEX);
+			const int iStam = minimum((int)Stat_GetVal(STAT_DEX), iStamMax);
+			iEffect = (iStamMax > 0) ? (iSpellPower * (3 - ((iStam * 2) / iStamMax))) : (iSpellPower * 3);
 			iDmgType = DAMAGE_MAGIC | DAMAGE_POISON | DAMAGE_NOREVEAL;
 		}
 		break;
@@ -2443,10 +2447,11 @@ bool CChar::Spell_CanCast( SPELL_TYPE &spellRef, bool fTest, CObjBase * pSrc, bo
 
     if ( spellRef != pScriptArgs->m_iN1 )
 	{
+		// The spell changed by the trigger: its definition, not the one of the old spell (requirements, reagents).
+        spellRef = (SPELL_TYPE)(pScriptArgs->m_iN1);
 		pSpellDef = g_Cfg.GetSpellDef(spellRef);
 		if ( pSpellDef == nullptr )
 			return false;
-        spellRef = (SPELL_TYPE)(pScriptArgs->m_iN1);
 	}
     uiManaUse = (ushort)(pScriptArgs->m_iN2);
     uiTithingUse = (ushort)(pScriptArgs->m_VarsLocal.GetKeyNum("TithingUse"));

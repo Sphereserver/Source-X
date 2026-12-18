@@ -102,8 +102,11 @@ CUOClientVersion::CUOClientVersion(dword uiClientVersionNumber) noexcept :
         }
         else if (uiClientVersionNumber > 1'00'000'00)
         {
+            // To distinguish CC major from EC major.
+            constexpr dword kuiFirstCC8DigitMajor = 70;
             // The extra digit can be used for a bigger major (EC, like 67.01.00.00) or rev number (CC, like 7.101.00.00)
-            const bool fEC = ((uiClientVersionNumber / 1000'00) < kuiECMajorVerOffset);
+            const dword uiMajor = uiClientVersionNumber / 1'000'000;
+            const bool fEC = (uiMajor >= kuiECMajorVerOffset) && (uiMajor < kuiFirstCC8DigitMajor);
             if (fEC)
             {
                 m_major = uiClientVersionNumber / 100'00'00;

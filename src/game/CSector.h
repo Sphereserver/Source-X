@@ -102,6 +102,13 @@ public:		virtual bool IsDeleted() const override;
 	size_t GetInactiveChars() const;
 	size_t GetClientsNumber() const;
 	int64 GetLastClientTime() const;
+
+    /**
+     * Check if the character needs to be saved in this sector during worldsave.
+     *
+     * @param pChar Character moving to this sector.
+     */
+    void CheckSaveParity(CChar* pChar);
 	bool MoveCharToSector(CChar* pChar);
 
 	bool _CanSleep(bool fCheckAdjacents) const;
