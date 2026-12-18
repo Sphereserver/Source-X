@@ -760,10 +760,10 @@ char CChar::GetFixZ( const CPointMap& pt, uint64 uiBlockFlags)
 	const short iZClimbed = pt.m_z + m_zClimbHeight;
     const height_t uiHeightMount = GetHeightMount( false );
 
-	const int iBlockMaxHeight = std::max(int(iZClimbed + uiHeightMount), int(INT8_MAX));
-	const height_t uiClimbHeight = height_t(std::max(short(iZClimbed + 2), short(UINT8_MAX)));
+	const int iBlockMaxHeight = static_cast<int>(iZClimbed) + static_cast<int>(uiHeightMount);
+	const int iClimbHeight = std::clamp(static_cast<int>(iZClimbed) + 2, UO_SIZE_MIN_Z, UO_SIZE_Z);
 
-	CServerMapBlockingState block(uiBlockFlags, pt.m_z, iBlockMaxHeight, uiClimbHeight, uiHeightMount);
+	CServerMapBlockingState block(uiBlockFlags, pt.m_z, iBlockMaxHeight, static_cast<int8_t>(iClimbHeight), uiHeightMount);
 	CWorldMap::GetFixPoint(pt, block);
 
 	uiBlockFlags = block.m_Bottom.m_uiBlockFlags;
@@ -787,7 +787,8 @@ char CChar::GetFixZ( const CPointMap& pt, uint64 uiBlockFlags)
 			{
 				if ( block.m_Bottom.m_dwTile > TERRAIN_QTY )
 				{
-					if ( block.m_Bottom.m_z > uiClimbHeight) // Too high to climb.
+					// Too high to climb.
+					if (block.m_Bottom.m_z > iClimbHeight)
 						return pt.m_z;
 				}
 				else
