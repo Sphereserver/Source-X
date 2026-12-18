@@ -506,6 +506,71 @@ void CCSpawn::GenerateChar()
     GenerateChar(GetCharRid());
 }
 
+uint16 CCSpawn::Regenerate(bool fRemove)
+{
+    ADDTOCALLSTACK("CCSpawn::Regenerate");
+    CItem *pSpawnItem = GetLink();
+    // Champion spawns have their own levels and timing.
+    const bool fChar = pSpawnItem->IsType(IT_SPAWN_CHAR);
+    if (!fChar && !pSpawnItem->IsType(IT_SPAWN_ITEM))
+        return 0;
+    if (!pSpawnItem->IsTopLevel())
+        return 0;
+    // A stopped spawn (STOP) has no timer and nothing spawned: leave it empty.
+    // A full spawn has no timer too (AddObj stops it), but it still has what it generated.
+    if (!pSpawnItem->IsTimerSet() && (GetCurrentSpawned() == 0))
+        return 0;
+
+    // RESPAWN 1: remove what was generated, so it's generated again (e.g. after changing its scripts).
+    // Tamed pets and picked up items are not linked to the spawn anymore. TAG.NoRespawn on the spawn
+    //  keeps all it generated, on a generated char/item keeps that one.
+    if (fRemove && (pSpawnItem->m_TagDefs.GetKeyNum("NoRespawn") == 0))
+    {
+        pSpawnItem->m_CanMask |= CAN_O_NOSLEEP;
+        const std::vector<CUID> vecUids(_uidList);
+        for (const CUID& uid : vecUids)
+        {
+            CObjBase *pObj = uid.ObjFind();
+            if (pObj && (pObj->m_TagDefs.GetKeyNum("NoRespawn") != 0))
+                continue;
+            _uidList.erase(std::find(_uidList.begin(), _uidList.end(), uid));
+            if (pObj)
+            {
+                pObj->SetSpawn(nullptr);    // As in KillChildren: don't call DelObj.
+                pObj->Delete();
+            }
+        }
+    }
+
+    uint16 uiGenerated = 0;
+    const uint16 uiAmount = GetAmount();
+    uint16 uiCurrent = GetCurrentSpawned();
+    while (uiCurrent < uiAmount)
+    {
+        if (fChar)
+            GenerateChar();
+        else
+            GenerateItem();
+
+        // Stop when nothing was generated (bad spawn, @PreSpawn/@Spawn returning 1, no room to place the char...).
+        const uint16 uiNow = GetCurrentSpawned();
+        if (uiNow <= uiCurrent)
+            break;
+        uiGenerated += (uiNow - uiCurrent);
+        uiCurrent = uiNow;
+    }
+
+    // If it was full its timer was stopped: when it couldn't be filled again, start it so it keeps trying.
+    if ((uiCurrent < uiAmount) && !pSpawnItem->IsTimerSet())
+    {
+        int64 iMinutes = (_iTimeHi <= 0) ? (g_Rand.GetLLVal(30) + 1) : g_Rand.GetVal2(_iTimeLo, _iTimeHi);
+        if (iMinutes <= 0)
+            iMinutes = 1;
+        pSpawnItem->_SetTimeoutS(iMinutes * 60);
+    }
+    return uiGenerated;
+}
+
 void CCSpawn::DelObj(const CUID& uid)
 {
     ADDTOCALLSTACK("CCSpawn::DelObj");
