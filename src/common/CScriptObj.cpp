@@ -136,7 +136,7 @@ bool CScriptObj::r_GetRef( lpctstr & ptcKey, CScriptObj * & pRef )
             if (ptcKey[3] != '.')
                 return false;
             ptcKey += 4;
-            pRef = CUID::ObjFindFromUID(Exp_GetDWVal(ptcKey));
+            pRef = CUID::ObjFindFromScriptUID(Exp_GetDWVal(ptcKey));
             SKIP_SEPARATORS(ptcKey);
             return true;
         case SREF_OBJ:
@@ -1036,7 +1036,7 @@ badcmd:
                 if (iValue > count)
                     return false;
                 else if (iValue == iValueEnd)
-                    sVal.Format(ppCmd[iValue - 1]);
+                    sVal = ppCmd[iValue - 1];	// not a format string: the token can hold '%'
                 else
                 {
                     sVal.Add(ppCmd[iValue - 1]);
@@ -1442,6 +1442,7 @@ bool CScriptObj::r_Verb( CScript & s, CTextConsole * pSrc ) // Execute command f
 				pChar->_iCreatedResScriptIdx = s.m_iResourceFileIndex;
 				pChar->_iCreatedResScriptLine = s.m_iLineNum;
 
+	            g_World.m_uidNew.SetObjUID(pChar->GetUID());	// before ACT: it's the summoned char
 	            if (this != &g_Serv)
 	            {
 	                pCharSrc = pSrc->GetChar();
@@ -1852,9 +1853,9 @@ TRIGRET_TYPE CScriptObj::OnTriggerLoopGeneric(CScript& s, int iType, CScriptTrig
 			tchar* ptcCond = tsConditionBuf.buffer();
 			Str_CopyLimitNull(ptcCond, tsOrig.buffer(), tsConditionBuf.capacity());
 
+            // Evaluated as the condition of IF/ELIF (&&, ||, string comparisons), not as a single math expression.
             context = {._pScriptObjI = this};
-            expr_parser.ParseScriptText(ptcCond, context, pScriptArgs, pSrc, 0);
-			if (!Exp_GetLLVal(ptcCond))
+			if (!expr_parser.EvaluateConditionalWhole(ptcCond, context, pScriptArgs, pSrc))
 				break;
 
             pScriptArgs->m_VarsLocal.SetNum("_WHILE", iWhile, false);

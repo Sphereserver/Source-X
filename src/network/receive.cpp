@@ -549,6 +549,12 @@ bool PacketItemEquipReq::onReceive(CNetState* net)
 	client->ClearTargMode(); // done dragging.
 
 	CChar* target = targetSerial.CharFind();
+    if (target == nullptr)
+    {
+        // The client sent a target that is not a char (an item, or 0).
+        client->Event_Item_Drop_Fail(item);
+        return true;
+    }
     bool fSuccess = false;
 
     // Check if player is sending wrong / forged layer.
@@ -787,6 +793,17 @@ bool PacketVendorBuyReq::onReceive(CNetState* net)
 			return true;
 		}
 
+		// The item must be in the stock of this vendor, the containers sent in the buy list. Any other movable item of
+		//  the world was accepted: from a NPC vendor a copy of it was created, from a player vendor the item itself
+		//  was moved to the buyer.
+		const CItem* pStock = dynamic_cast<const CItem*>(item->GetContainer());
+		if ((pStock == nullptr) || !pStock->IsItemEquipped() || (pStock->GetContainer() != vendor) ||
+			((pStock->GetEquipLayer() != LAYER_VENDOR_STOCK) && (pStock->GetEquipLayer() != LAYER_VENDOR_EXTRA)))
+		{
+			client->Event_VendorBuy_Cheater(0x2);
+			return true;
+		}
+
 		// search for it in the list
 		uint index;
 		for (index = 0; index < itemCount; ++index)
@@ -885,7 +902,7 @@ bool PacketMapEdit::onReceive(CNetState* net)
 	{
 		case MAP_ADD: // add pin
 		{
-			if (map->m_Pins.size() > CItemMap::MAX_PINS)
+			if (map->m_Pins.size() >= CItemMap::MAX_PINS)
 				return true;
 
 			CMapPinRec mapPin(x, y);
@@ -894,8 +911,14 @@ bool PacketMapEdit::onReceive(CNetState* net)
 
 		case MAP_INSERT: // insert between 2 pins
 		{
-			if (map->m_Pins.size() > CItemMap::MAX_PINS)
+			if (map->m_Pins.size() >= CItemMap::MAX_PINS)
 				return true;
+			// The index comes from the client: past the end, the insert wrote outside the vector.
+			if (pin > map->m_Pins.size())
+			{
+				client->SysMessage("That's strange... (bad pin)");
+				return true;
+			}
 
 			CMapPinRec mapPin(x, y);
 			map->m_Pins.insert(pin, mapPin);
@@ -1017,6 +1040,13 @@ bool PacketBookPageEdit::onReceive(CNetState* net)
 	CItemMessage* text = dynamic_cast<CItemMessage*>( book );
 	if (text == nullptr || book->IsBookWritable() == false)
 		return true;
+	// Reading needs only to see the book, writing needs to reach it, as for the title and the author
+	//  (Event_Book_Title): any writable book in view could be rewritten from afar.
+	if (character->CanTouch(book) == false)
+	{
+		client->SysMessage(g_Cfg.GetDefaultMsg(DEFMSG_REACH_FAIL));
+		return true;
+	}
 
 	skip(-4);
 
@@ -1041,6 +1071,10 @@ bool PacketBookPageEdit::onReceive(CNetState* net)
 		// read each line of the page
 		while (lineCount > 0)
 		{
+			// The buffer is full: SCRIPT_MAX_LINE_LEN-1 - len would wrap around (unsigned) and remove the read limit.
+			if (len >= SCRIPT_MAX_LINE_LEN - 1)
+				break;
+
 			len += readStringNullASCII(content + len, SCRIPT_MAX_LINE_LEN-1 - len);
 			if (len >= SCRIPT_MAX_LINE_LEN)
 			{
@@ -1900,7 +1934,8 @@ bool PacketVendorSellReq::onReceive(CNetState* net)
 		client->addVendorClose(vendor);
 		return true;
 	}
-	else if (itemCount >= g_Cfg.m_iContainerMaxItems)
+	// The sell list holds up to m_iContainerMaxItems items: selling all of them is allowed.
+	else if (itemCount > g_Cfg.m_iContainerMaxItems)
 	{
 		client->SysMessage(g_Cfg.GetDefaultMsg(DEFMSG_NPC_VENDOR_SELLMUCH));
 		return true;
@@ -3563,7 +3598,7 @@ bool PacketPromptResponseUnicode::onReceive(CNetState* net)
 	tchar* text = Str_GetTemp();
 	readStringUTF16(text, THREAD_STRING_LENGTH, length+1);
 
-	net->getClient()->Event_PromptResp(text, length, context1, context2, type);
+	net->getClient()->Event_PromptResp(text, length, context1, context2, type, true);
 	return true;
 }
 
