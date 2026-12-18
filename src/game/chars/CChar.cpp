@@ -3748,7 +3748,8 @@ bool CChar::r_LoadVal( CScript & s )
 			SKILL_TYPE skillKey = g_Cfg.FindSkillKey(argStr);
 			if ( (skillKey == SKILL_NONE) && (s.GetArgVal() != -1) && !IsSkillNPC(skillKey) )
 				g_Log.EventError("Invalid skill key: %s\n", argStr);
-			return Skill_Start(skillKey);
+			Skill_Start(skillKey);	// a skill cancelled at its start isn't an invalid keyword
+			return true;
 		}
 		case CHC_ACTIONEFFECT:
 			m_Act_Effect = s.GetArgVal();
