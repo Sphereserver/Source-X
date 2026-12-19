@@ -557,6 +557,8 @@ void CContainer::ContentsDump( const CPointMap &pt, uint64 iAttrLeave )
 	    if (pItem->IsTypeHair())
 	    {
 	        pItem->Delete();
+	        // Delete() took it out of the container: the item at index i is now the next one.
+	        continue;
 	    }
 		if ( pItem->IsAttr(iAttrLeave) )	// newbie stuff.
 		{
@@ -790,7 +792,7 @@ bool CContainer::r_WriteValContainer( lpctstr ptcKey, CSString &sVal, CTextConso
 			break;
 
 		case 2:			//	rescount
-			sVal.FormatSTVal(*pKey ? ContentCount(g_Cfg.ResourceGetID(RES_ITEMDEF, pKey)) : GetContentCount());
+			sVal.FormatSTVal(*pKey ? ContentCount(g_Cfg.ResourceGetID(RES_ITEMDEF, pKey)) : GetContentCountShown());
 			break;
 
 		case 3:			//	restest
