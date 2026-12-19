@@ -4521,17 +4521,21 @@ CChar::DeathRequestResult CChar::Death()
 		    {
 		        const int iRemaining = iKillStrCap - iKillStrLen;
 		        iWritten = snprintf(pszKillStr + iKillStrLen, iRemaining, "%s%c'%s'.", iKillers ? ", " : "", (pKiller->m_pPlayer) ? 'P' : 'N', pKiller->GetNameWithoutIncognito());
-		        // Invalid value.
-		        if (iWritten < 0) {
-		            break;
+		        // Invalid value, or too long: don't add any more names.
+		        // No break: the other killers still need their @Kill and Noto_Kill, only the log line is full.
+		        if (iWritten < 0)
+		        {
+		            pszKillStr[iKillStrLen] = '\0';  // Drop whatever the failed call may have left.
+		            iKillStrLen = iKillStrCap;
 		        }
-		        // Too long, don't add any more names.
-		        if (iWritten >= iRemaining)
+		        else if (iWritten >= iRemaining)
 		        {
 		            iKillStrLen = iKillStrCap;
-		            break;
 		        }
-		        iKillStrLen += iWritten;
+		        else
+		        {
+		            iKillStrLen += iWritten;
+		        }
 		    }
 
 			++iKillers;

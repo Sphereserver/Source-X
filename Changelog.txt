@@ -4398,3 +4398,6 @@ When setting a property like MORE to the a spell or skill defname, trying to rea
 
 18-12-2026, Mulambo
 - Fixed: characters could climb onto items of any height (climb height check was never effective).
+
+19-12-2026, DavideRei
+- Fixed: when the "killed by" line was full (#1732), the remaining killers didn't get @Kill and Noto_Kill (fame, karma, kills): the loop stopped at the first name that didn't fit. Now only the names are left out of the line.
