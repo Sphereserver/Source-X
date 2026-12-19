@@ -15,8 +15,8 @@ MaxEmptyLinesToKeep: 2
 InsertNewlineAtEOF: true
 
 # Alignment settings
-AlignAfterOpenBracket: DontAlign
-AlignConsecutiveAssignments: true
+AlignAfterOpenBracket: false
+AlignConsecutiveAssignments: false
 AlignConsecutiveDeclarations: false
 #AlignConsecutiveTableGenDefinitionColons:
 #  Enabled: true
@@ -30,7 +30,7 @@ DerivePointerAlignment: false
 PointerAlignment: Right
 
 # Single-line statements settings
-AllowShortBlocksOnASingleLine: false
+AllowShortBlocksOnASingleLine: Never
 AllowShortCaseLabelsOnASingleLine: false
 AllowShortFunctionsOnASingleLine: None
 AllowShortIfStatementsOnASingleLine: Never
@@ -41,7 +41,7 @@ AllowShortLoopsOnASingleLine: false
 BreakBeforeBraces: Custom
 BraceWrapping:
   AfterCaseLabel: true
-  AfterClass: false
+  AfterClass: true
   AfterControlStatement: Always
   AfterEnum: true
   AfterFunction: true
@@ -63,7 +63,6 @@ Cpp11BracedListStyle: false
 AlwaysBreakAfterDefinitionReturnType: None  # Keep return type on the same line if possible
 AlwaysBreakAfterReturnType: None  # Default value
 AlwaysBreakBeforeMultilineStrings: true
-AlwaysBreakTemplateDeclarations: true
 BreakAfterAttributes: Always
 BreakBeforeBinaryOperators: None  # Default value: No line break before binary operators
 BreakBeforeConceptDeclarations: Always
@@ -72,7 +71,8 @@ BreakBeforeTernaryOperators: false  # Default value
 BreakConstructorInitializersBeforeComma: true
 #BreakInheritanceList: AfterColon
 BreakStringLiterals: false  # Default value
-PackConstructorInitializers: NextLineOnly
+BreakTemplateDeclarations: Yes
+PackConstructorInitializers: CurrentLine
 PenaltyReturnTypeOnItsOwnLine: 200 # Prefer keeping return type on the same line if possible
 
 # Indentation settings
@@ -81,11 +81,11 @@ IndentAccessModifiers: false
 IndentCaseBlocks: false
 IndentCaseLabels: true
 IndentExternBlock: AfterExternBlock
-IndentGotoLabels: true
+IndentGotoLabels: OuterIndent
 IndentPPDirectives: AfterHash
 IndentWrappedFunctionNames: false
 LambdaBodyIndentation: Signature
-NamespaceIndentation: Inner
+NamespaceIndentation: All
 
 # Spaces around statements settings
 SpaceAfterCStyleCast: false  # Default value
@@ -114,7 +114,7 @@ ShortNamespaceLines: 2
 
 # Miscellaneous settings
 SeparateDefinitionBlocks: Always
-ReflowComments: false
+ReflowComments: Never
 
 # Include order
 #IncludeBlocks: Regroup

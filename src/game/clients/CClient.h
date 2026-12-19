@@ -91,7 +91,7 @@ struct CMenuItem 	    // describe a menu item.
 	word m_color;
 	CSString m_sText;
 
-	bool ParseLine( tchar * pszArgs, CScriptObj * pObjBase, CTextConsole * pSrc );
+	bool ParseLine( tchar * pszArgs, size_t uiArgsCap, CScriptObj * pObjBase, CTextConsole * pSrc );
 };
 
 
@@ -262,7 +262,7 @@ public:
 
 	// Throwing weapons stuff (this is used to play weapon returning anim after throw it)
 	int64 m_timeLastSkillThrowing;          // Last time we throw the weapon
-	CObjBase* m_pSkillThrowingTarg;			// Object from where the anim will return from
+	CUID m_uidSkillThrowingTarg;			// Object from where the anim will return from (a UID: the object can be deleted before the anim)
 	ITEMID_TYPE m_SkillThrowingAnimID;		// Weapon anim ID (AMMOANIM)
 	dword m_SkillThrowingAnimHue;			// Weapon anim hue (AMMOANIMHUE)
 	dword m_SkillThrowingAnimRender;		// Weapon anim render (AMMOANIMRENDER)

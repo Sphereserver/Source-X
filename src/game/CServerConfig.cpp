@@ -3148,7 +3148,22 @@ CResourceScript * CServerConfig::AddResourceFile( lpctstr pszName )
     // Try to prevent dupes
     CResourceScript * pNewRes = FindResourceFile(szTitle);
     if ( pNewRes )
+    {
+        // Same name, but the known file isn't there anymore: it was moved to this folder (found by a resync).
+        // Keep the same CResourceScript, since the resources loaded from it are linked to it.
+        if ( !CSFile::FileExists(pNewRes->GetFilePath()) )
+        {
+            CSString sNewPath(szName);
+            if ( !CSFile::FileExists(sNewPath) )
+                sNewPath = CSFile::GetMergedFileName(m_sSCPBaseDir, szName);
+            if ( CSFile::FileExists(sNewPath) )
+            {
+                g_Log.Event(LOGL_EVENT, "Resource '%s' moved to '%s'.\n", pNewRes->GetFilePath(), sNewPath.GetBuffer());
+                pNewRes->SetMovedPath(sNewPath);
+            }
+        }
         return pNewRes;
+    }
 
     // Find correct path
 
@@ -5118,7 +5133,17 @@ bool CServerConfig::Load( bool fResync )
 	}
 	else
 	{
-		m_scpTables.ReSync();
+		if ( !m_scpTables.ReSync() && m_scpTables.Open() )
+		{
+			// The file didn't change, but the folders listed in [RESOURCES] could have new or moved files: read them again.
+			m_scpTables.Seek();
+			while ( m_scpTables.FindNextSection() )
+			{
+				if ( m_scpTables.IsSectionType("RESOURCES") )
+					LoadResourceSection(&m_scpTables, true);
+			}
+			m_scpTables.Close();
+		}
 	}
 	m_scpTables.CloseForce();
 

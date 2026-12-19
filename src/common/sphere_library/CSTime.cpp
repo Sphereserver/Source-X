@@ -19,27 +19,6 @@
 //#   define WINDOWS_UNIX_EPOCH_OFFSET 11644473600    // (number of seconds between January 1, 1601 and January 1, 1970).
 #endif
 
-#ifdef _WIN32
-//#   include <sysinfoapi.h>
-#   if (defined(_WIN32_WINNT) && (_WIN32_WINNT < 0x0600))
-	    // We don't have GetSupportedTickCount on Windows versions previous to Vista/Windows Server 2008. We need to check for overflows
-	    //  (which occurs every 49.7 days of continuous running of the server, if measured with GetTickCount, every 7 years
-	    //	with GetSupportedTickCount) manually every time we compare two values.
-#       if MSVC_COMPILER
-#           pragma warning(push)
-#           pragma warning(disable: 28159)
-#       endif
-        // Precision should be in the order of 10-16 ms.
-	    static inline llong GetSupportedTickCount() noexcept { return (llong)GetTickCount(); }
-#   else
-	    static inline llong GetSupportedTickCount() noexcept { return (llong)GetTickCount64(); }
-#   endif
-#   if MSVC_COMPILER
-#       pragma warning(pop)
-#   endif
-#endif
-
-
 //**************************************************************
 // -CSTime - monotonic time
 
@@ -52,7 +31,7 @@ llong CSTime::GetMonotonicSysTimeNano() noexcept // static
     // Since i think no one will run Sphere on a pre XP os, we can avoid checking for overflows, in case QueryPerformanceCounter fails.
     LARGE_INTEGER liQPCStart;
     if (!QueryPerformanceCounter(&liQPCStart))
-        return GetSupportedTickCount() * 1000; // GetSupportedTickCount has only millisecond precision
+        return 0;
     return (llong)((liQPCStart.QuadPart * 1.0e9) / _kllTimeProfileFrequency);
 
 #else
@@ -72,7 +51,7 @@ llong CSTime::GetMonotonicSysTimeMicro() noexcept // static
 	// Since i think no one will run Sphere on a pre XP os, we can avoid checking for overflows, in case QueryPerformanceCounter fails.
 	LARGE_INTEGER liQPCStart;
 	if (!QueryPerformanceCounter(&liQPCStart))
-		return GetSupportedTickCount() * 1000; // GetSupportedTickCount has only millisecond precision
+		return 0;
 	return (llong)((liQPCStart.QuadPart * 1.0e6) / _kllTimeProfileFrequency);
 
 #else
@@ -92,7 +71,7 @@ llong CSTime::GetMonotonicSysTimeMilli() noexcept // static
     // Max precision under Windows, but slowest...
 	LARGE_INTEGER liQPCStart;
 	if (!QueryPerformanceCounter(&liQPCStart))
-		return GetSupportedTickCount();
+		return 0;
 	return (llong)((liQPCStart.QuadPart * 1.0e3) / _kllTimeProfileFrequency);
 
 /*

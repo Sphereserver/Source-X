@@ -74,8 +74,9 @@ CVarDefCont * CVarDefContNum::CopySelf() const
 *
 ***************************************************************************/
 
-CVarDefContStr::CVarDefContStr( lpctstr ptcKey, lpctstr pszVal ) : m_sKey( ptcKey ), m_sVal( pszVal )
+CVarDefContStr::CVarDefContStr( lpctstr ptcKey, lpctstr pszVal ) : m_sKey( ptcKey )
 {
+	SetValStr(pszVal);
 }
 
 CVarDefContStr::CVarDefContStr( lpctstr ptcKey ) : m_sKey( ptcKey )
@@ -90,11 +91,16 @@ int64 CVarDefContStr::GetValNum() const
 
 void CVarDefContStr::SetValStr( lpctstr pszVal )
 {
-    const size_t uiLen = strlen(pszVal);
-	if (uiLen <= SCRIPT_MAX_LINE_LEN/2)
-		m_sVal.CopyLen( pszVal, (int)uiLen );
-	else
-		g_Log.EventWarn("Setting max length of %d was exceeded on (VAR,TAG,LOCAL).%s \r", SCRIPT_MAX_LINE_LEN/2, GetKey() );
+	// The same limit when it's created and when it's changed. Truncated, not ignored: an ignored change kept the old value
+	//  with only a warning (e.g. a list in a tag stopped growing).
+    size_t uiLen = strlen(pszVal);
+	if (uiLen > kuiMaxValLen)
+	{
+		g_Log.EventWarn("Max length of %" PRIuSIZE_T " exceeded on (VAR,TAG,LOCAL).%s (%" PRIuSIZE_T " chars): value truncated.\n",
+			kuiMaxValLen, GetKey(), uiLen);
+		uiLen = kuiMaxValLen;
+	}
+	m_sVal.CopyLen( pszVal, (int)uiLen );
 }
 
 bool CVarDefContStr::r_LoadVal( CScript & s )

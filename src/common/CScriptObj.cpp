@@ -136,7 +136,7 @@ bool CScriptObj::r_GetRef( lpctstr & ptcKey, CScriptObj * & pRef )
             if (ptcKey[3] != '.')
                 return false;
             ptcKey += 4;
-            pRef = CUID::ObjFindFromUID(Exp_GetDWVal(ptcKey));
+            pRef = CUID::ObjFindFromScriptUID(Exp_GetDWVal(ptcKey));
             SKIP_SEPARATORS(ptcKey);
             return true;
         case SREF_OBJ:
@@ -1036,7 +1036,7 @@ badcmd:
                 if (iValue > count)
                     return false;
                 else if (iValue == iValueEnd)
-                    sVal.Format(ppCmd[iValue - 1]);
+                    sVal = ppCmd[iValue - 1];	// not a format string: the token can hold '%'
                 else
                 {
                     sVal.Add(ppCmd[iValue - 1]);
@@ -1442,6 +1442,7 @@ bool CScriptObj::r_Verb( CScript & s, CTextConsole * pSrc ) // Execute command f
 				pChar->_iCreatedResScriptIdx = s.m_iResourceFileIndex;
 				pChar->_iCreatedResScriptLine = s.m_iLineNum;
 
+	            g_World.m_uidNew.SetObjUID(pChar->GetUID());	// before ACT: it's the summoned char
 	            if (this != &g_Serv)
 	            {
 	                pCharSrc = pSrc->GetChar();
@@ -1502,6 +1503,56 @@ bool CScriptObj::r_Load( CScript & s )
 	return true;
 }
 
+// Saves the args of the caller (ARGN1-3, ARGO, ARGS and ARGV) around a CALL/FULLTRIGGER with its own arguments, and
+//  restores them when it ends.
+// ARGV is a list of pointers into the raw ARGS buffer, split in place with '\0' the first time it's read: a CSString copy of
+//  that buffer stopped at the first '\0' (only ARGV[0] left) and ARGV was emptied, so after "CALL f 5" <ARGV[1]> was empty.
+//  The buffer is saved whole, with its '\0's, and ARGV as offsets in it.
+class CScriptArgsSaver
+{
+    CScriptTriggerArgs& _args;
+    int64 _iN1, _iN2, _iN3;
+    CScriptObj* _pO1;
+    CSString _s1;
+    std::vector<tchar> _vRaw;
+    std::vector<size_t> _vArgvOffsets;  // SIZE_MAX: an arg not in the buffer (read as empty)
+
+public:
+    explicit CScriptArgsSaver(CScriptTriggerArgs& args) :
+        _args(args), _iN1(args.m_iN1), _iN2(args.m_iN2), _iN3(args.m_iN3), _pO1(args.m_pO1), _s1(args.m_s1)
+    {
+        lpctstr ptcRaw = args.m_s1_buf_vec.GetBuffer();
+        const size_t uiLen = (size_t)args.m_s1_buf_vec.GetLength();
+        _vRaw.assign(ptcRaw, ptcRaw + uiLen);
+        _vArgvOffsets.reserve(args.m_v.size());
+        for (lpctstr ptcArg : args.m_v)
+            _vArgvOffsets.emplace_back(((ptcArg >= ptcRaw) && (ptcArg <= ptcRaw + uiLen)) ? size_t(ptcArg - ptcRaw) : SIZE_MAX);
+    }
+    ~CScriptArgsSaver()
+    {
+        _args.m_iN1 = _iN1;
+        _args.m_iN2 = _iN2;
+        _args.m_iN3 = _iN3;
+        _args.m_pO1 = _pO1;
+        _args.m_s1 = _s1;
+        _args.m_v.clear();
+        if (_vRaw.empty())
+        {
+            _args.m_s1_buf_vec.Clear();
+            return;     // ARGV is read again from it, if needed
+        }
+        _args.m_s1_buf_vec.Resize(int(_vRaw.size()));
+        // As CScriptTriggerArgs::Init does: the buffer is written in place (same length, '\0's included).
+        tchar* ptcRaw = const_cast<tchar*>(_args.m_s1_buf_vec.GetBuffer());
+        memcpy(ptcRaw, _vRaw.data(), _vRaw.size() * sizeof(tchar));
+        ptcRaw[_vRaw.size()] = '\0';
+        for (const size_t uiOffset : _vArgvOffsets)
+            _args.m_v.emplace_back((uiOffset == SIZE_MAX) ? "" : (ptcRaw + uiOffset));
+    }
+    CScriptArgsSaver(const CScriptArgsSaver&) = delete;
+    CScriptArgsSaver& operator=(const CScriptArgsSaver&) = delete;
+};
+
 bool CScriptObj::Execute_Call(CScript& s, CScriptTriggerArgsPtr const& pScriptArgs, CTextConsole* pSrc)
 {
 	ADDTOCALLSTACK("CScriptObj::Execute_Call");
@@ -1535,24 +1586,12 @@ bool CScriptObj::Execute_Call(CScript& s, CScriptTriggerArgsPtr const& pScriptAr
 
 		if (z && *z)
 		{
-            int64 iN1 = pScriptArgs->m_iN1;
-            int64 iN2 = pScriptArgs->m_iN2;
-            int64 iN3 = pScriptArgs->m_iN3;
-            CScriptObj* pO1 = pScriptArgs->m_pO1;
-            CSString s1 = pScriptArgs->m_s1;
-            CSString s1_raw = pScriptArgs->m_s1_buf_vec;
-            pScriptArgs->m_v.clear();
-            pScriptArgs->Init(z);
-
-            fRes = pRef->r_Call(argRaw, pScriptArgs, pSrc, &sVal);
-
-            pScriptArgs->m_iN1 = iN1;
-            pScriptArgs->m_iN2 = iN2;
-            pScriptArgs->m_iN3 = iN3;
-            pScriptArgs->m_pO1 = pO1;
-            pScriptArgs->m_s1 = s1;
-            pScriptArgs->m_s1_buf_vec = s1_raw;
-            pScriptArgs->m_v.clear();
+            {
+                const CScriptArgsSaver argsSaver(*pScriptArgs);  // restores the caller's args when the call ends
+                pScriptArgs->m_v.clear();
+                pScriptArgs->Init(z);
+                fRes = pRef->r_Call(argRaw, pScriptArgs, pSrc, &sVal);
+            }
 		}
 		else
             fRes = pRef->r_Call(argRaw, pScriptArgs, pSrc, &sVal);
@@ -1567,8 +1606,11 @@ bool CScriptObj::Execute_FullTrigger(CScript& s, CScriptTriggerArgsPtr const& pS
 	bool fRes = false;
 
 	tchar* piCmd[7];
-	tchar* ptcTmp = Str_GetTemp();
-	Str_CopyLimitNull(ptcTmp, s.GetArgRaw(), Str_TempLength());
+	// Not Str_GetTemp: ptcTmp holds the trigger name, which OnTrigger keeps using (for every EVENTS/TEVENTS section) after
+	//  having run script code that can wrap around the Str_GetTemp ring and overwrite it.
+	TemporaryString tsTmp;
+	tchar* ptcTmp = tsTmp.buffer();
+	Str_CopyLimitNull(ptcTmp, s.GetArgRaw(), tsTmp.capacity());
 	int iArgQty = Str_ParseCmds(ptcTmp, piCmd, ARRAY_COUNT(piCmd), " ,\t");
 
 	CScriptObj* pRef = this;
@@ -1608,24 +1650,12 @@ bool CScriptObj::Execute_FullTrigger(CScript& s, CScriptTriggerArgsPtr const& pS
 
 		if (z && *z)
 		{
-            int64 iN1 = pScriptArgs->m_iN1;
-            int64 iN2 = pScriptArgs->m_iN2;
-            int64 iN3 = pScriptArgs->m_iN3;
-            CScriptObj* pO1 = pScriptArgs->m_pO1;
-            CSString s1 = pScriptArgs->m_s1;
-            CSString s1_raw = pScriptArgs->m_s1_buf_vec;
-            pScriptArgs->m_v.clear();
-            pScriptArgs->Init(z);
-
-            tRet = pRef->OnTrigger(ptcTmp, pScriptArgs, pSrc);
-
-            pScriptArgs->m_iN1 = iN1;
-            pScriptArgs->m_iN2 = iN2;
-            pScriptArgs->m_iN3 = iN3;
-            pScriptArgs->m_pO1 = pO1;
-            pScriptArgs->m_s1 = s1;
-            pScriptArgs->m_s1_buf_vec = s1_raw;
-            pScriptArgs->m_v.clear();
+            {
+                const CScriptArgsSaver argsSaver(*pScriptArgs);  // restores the caller's args when the call ends
+                pScriptArgs->m_v.clear();
+                pScriptArgs->Init(z);
+                tRet = pRef->OnTrigger(ptcTmp, pScriptArgs, pSrc);
+            }
 		}
 		else
             tRet = pRef->OnTrigger(ptcTmp, pScriptArgs, pSrc);
@@ -1849,9 +1879,9 @@ TRIGRET_TYPE CScriptObj::OnTriggerLoopGeneric(CScript& s, int iType, CScriptTrig
 			tchar* ptcCond = tsConditionBuf.buffer();
 			Str_CopyLimitNull(ptcCond, tsOrig.buffer(), tsConditionBuf.capacity());
 
+            // Evaluated as the condition of IF/ELIF (&&, ||, string comparisons), not as a single math expression.
             context = {._pScriptObjI = this};
-            expr_parser.ParseScriptText(ptcCond, context, pScriptArgs, pSrc, 0);
-			if (!Exp_GetLLVal(ptcCond))
+			if (!expr_parser.EvaluateConditionalWhole(ptcCond, context, pScriptArgs, pSrc))
 				break;
 
             pScriptArgs->m_VarsLocal.SetNum("_WHILE", iWhile, false);
@@ -1875,7 +1905,8 @@ TRIGRET_TYPE CScriptObj::OnTriggerLoopGeneric(CScript& s, int iType, CScriptTrig
 	else
 	{
         context = {._pScriptObjI = this};
-        expr_parser.ParseScriptText(s.GetArgStr(), context, pScriptArgs, pSrc, 0);
+        tchar* ptcArgs = s.GetArgStr();
+        expr_parser.ParseScriptText(ptcArgs, s.GetKeyBufferCapacityFrom(ptcArgs), context, pScriptArgs, pSrc, 0);
 	}
 
 
@@ -2188,7 +2219,7 @@ TRIGRET_TYPE CScriptObj::OnTriggerLoopForCharSpecial(CScript& s, SK_TYPE iCmd, C
             CExpression& expr_parser = CExpression::GetExprParser();
             CScriptExprContext context = {._pScriptObjI = this};
 
-            expr_parser.ParseScriptText(s.GetArgRaw(), context, pScriptArgs, pSrc, 0);
+            expr_parser.ParseScriptText(s.GetArgRaw(), s.GetKeyBufferCapacityFrom(s.GetArgRaw()), context, pScriptArgs, pSrc, 0);
 			if (iCmd == SK_FORCHARLAYER)
                 iRet = pCharThis->OnCharTrigForLayerLoop(s, pScriptArgs, pSrc, pResult, (LAYER_TYPE)s.GetArgVal());
 			else
@@ -2228,7 +2259,7 @@ TRIGRET_TYPE CScriptObj::OnTriggerLoopForCont(CScript& s, CScriptTriggerArgsPtr 
 
             CExpression& expr_parser = CExpression::GetExprParser();
             CScriptExprContext context = {._pScriptObjI = this};
-            expr_parser.ParseScriptText(ptcOrigValue, context, pScriptArgs, pSrc, 0);
+            expr_parser.ParseScriptText(ptcOrigValue, tsOrigValue.capacity(), context, pScriptArgs, pSrc, 0);
 
 			CUID pCurUid(Exp_GetDWVal(ptcOrigValue));
 			if (pCurUid.IsValidUID())
@@ -2307,7 +2338,7 @@ TRIGRET_TYPE CScriptObj::OnTriggerLoopForContSpecial(CScript& s, SK_TYPE iCmd, C
 
     TemporaryString tsParsedArg0;
     Str_CopyLimitNull(tsParsedArg0.buffer(), ppArgs[0], tsParsedArg0.capacity());
-    if (expr_parser.ParseScriptText(tsParsedArg0.buffer(), context, pScriptArgs, pSrc, 0) <= 0)
+    if (expr_parser.ParseScriptText(tsParsedArg0.buffer(), tsParsedArg0.capacity(), context, pScriptArgs, pSrc, 0) <= 0)
     {
         g_Log.EventError("FORCONT[id/type] called on container 0%x with incorrect argument 0.\n", (dword)pObjCont->GetUID());
         iRet = OnTriggerRun(s, TRIGRUN_SECTION_FALSE, pScriptArgs, pSrc, pResult);
@@ -2319,7 +2350,7 @@ TRIGRET_TYPE CScriptObj::OnTriggerLoopForContSpecial(CScript& s, SK_TYPE iCmd, C
     if (ppArgs[1] != nullptr)
     {
         Str_CopyLimitNull(tsParsedArg1.buffer(), ppArgs[1], tsParsedArg0.capacity());
-        if (expr_parser.ParseScriptText(tsParsedArg1.buffer(), context, pScriptArgs, pSrc, 0) <= 0)
+        if (expr_parser.ParseScriptText(tsParsedArg1.buffer(), tsParsedArg1.capacity(), context, pScriptArgs, pSrc, 0) <= 0)
         {
             g_Log.EventError("FORCONT[id/type] called on container 0%x with incorrect argument 1.\n", (dword)pObjCont->GetUID());
             iRet = OnTriggerRun(s, TRIGRUN_SECTION_FALSE, pScriptArgs, pSrc, pResult);
@@ -2515,13 +2546,13 @@ jump_in:
                         Str_CopyLimitNull  (tsBuf.buffer(), s.GetKey(),     tsBuf.capacity());
                         Str_ConcatLimitNull(tsBuf.buffer(), " ",            tsBuf.capacity());
                         Str_ConcatLimitNull(tsBuf.buffer(), s.GetArgRaw(),  tsBuf.capacity());
-                        expr_parser.ParseScriptText(tsBuf.buffer(), context, pScriptArgs, pSrc, 0);
+                        expr_parser.ParseScriptText(tsBuf.buffer(), tsBuf.capacity(), context, pScriptArgs, pSrc, 0);
 
 						s.ParseKey(tsBuf.buffer());
 					}
 					else
 					{
-                        expr_parser.ParseScriptText( s.GetArgRaw(), context, pScriptArgs, pSrc, 0);
+                        expr_parser.ParseScriptText( s.GetArgRaw(), s.GetKeyBufferCapacityFrom(s.GetArgRaw()), context, pScriptArgs, pSrc, 0);
 					}
 				}
 		}

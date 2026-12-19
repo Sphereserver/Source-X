@@ -245,7 +245,7 @@ bool CChar::RaiseCorpse( CItemCorpse * pCorpse )
 		for ( CSObjContRec *pObjRec : pCorpse->GetIterationSafeContReverse() )
 		{
 			CItem* pItem = static_cast<CItem*>(pObjRec);
-			if ( pItem->IsType(IT_HAIR) || pItem->IsType(IT_BEARD) )	// hair on corpse was copied!
+			if (pItem->IsTypeHair())	// hair on corpse was copied!
 				continue;
 
 			if ( pItem->GetContainedLayer() )
@@ -254,7 +254,7 @@ bool CChar::RaiseCorpse( CItemCorpse * pCorpse )
         for (CSObjContRec* pObjRec : pCorpse->GetIterationSafeContReverse())
         {
             CItem* pItem = static_cast<CItem*>(pObjRec);
-            if (pItem->IsType(IT_HAIR) || pItem->IsType(IT_BEARD))	// hair on corpse was copied!
+            if (pItem->IsTypeHair())	// hair on corpse was copied!
                 continue;
 
             if (pPack)
@@ -267,4 +267,17 @@ bool CChar::RaiseCorpse( CItemCorpse * pCorpse )
 	UpdateAnimate((pCorpse->m_itCorpse.m_facing_dir & DIR_MASK_RUNNING) ? ANIM_DIE_FORWARD : ANIM_DIE_BACK, true, true);
 	pCorpse->Delete();
 	return true;
+}
+
+size_t CItemCorpse::GetContentCountShown() const noexcept
+{
+    size_t uiCount = 0;
+    for (const CSObjContRec* pRec : _Contents)
+    {
+        if (!static_cast<const CItem*>(pRec)->IsTypeHair())
+        {
+            ++uiCount;
+        }
+    }
+    return uiCount;
 }
