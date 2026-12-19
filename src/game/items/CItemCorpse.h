@@ -29,11 +29,11 @@ public:
     virtual int GetWeight(word amount = 0) const override;
 
     /**
-     * Calculates the number of items in the corpse container.
+     * Calculates the number of items shown for the corpse container.
      *
      * @return The number of items in the corpse container without hair and facial hair.
      */
-    size_t GetContentCount() const noexcept override;
+    virtual size_t GetContentCountShown() const noexcept override;
 };
 
 

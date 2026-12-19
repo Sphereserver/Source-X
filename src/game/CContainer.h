@@ -44,6 +44,18 @@ public:
     void ContentDelete(bool fForce);
 
     /**
+     * The number of items shown for this container (tooltip, status message, RESCOUNT without arguments).
+     * It's GetContentCount(), but a corpse leaves out the hair and beard, which are there only to be drawn.
+     * The loops over the contents by index must use GetContentCount(), which counts every item.
+     *
+     * @return The number of items shown.
+     */
+    virtual size_t GetContentCountShown() const noexcept
+    {
+        return GetContentCount();
+    }
+
+    /**
      * @fn  virtual void CContainer::OnRemoveObj( CSObjListRec* pObjRec );
      * @brief   Override this = called when removed from list.
      * @param [in,out]  pObjRec  If non-null, the ob record.

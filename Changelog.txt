@@ -4398,3 +4398,7 @@ When setting a property like MORE to the a spell or skill defname, trying to rea
 
 18-12-2026, Mulambo
 - Fixed: characters could climb onto items of any height (climb height check was never effective).
+
+19-12-2026, DavideRei
+- Fixed: since the count of a corpse left out its hair and beard (#1734), the loops over the contents of a corpse by index stopped before its last items: deleting a corpse didn't fire @Destroy on them, FINDCONT.n and DELETE n (1-based) didn't reach them. Only the item count shown (tooltip, item name when clicked, RESCOUNT without arguments) leaves out hair and beard now: the loops count every item.
+- Fixed: dumping the contents of a container on the ground (a pet's DROP, raising a corpse, Bone Armor on a corpse) kept handling a hair or beard after deleting it: it was moved to the ground deleted, or the next item was skipped and left in the container.

@@ -36,11 +36,6 @@ CSObjCont::~CSObjCont()
 	CSObjCont::ClearContainer(true);
 }
 
-size_t CSObjCont::GetContentCount() const noexcept
-{
-    return _Contents.size();
-}
-
 // CSObjCont:: Modifiers.
 
 void CSObjCont::ClearContainer(bool fClosingWorld) noexcept
