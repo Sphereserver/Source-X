@@ -201,6 +201,7 @@ CServerConfig::CServerConfig()
 	m_iCombatHitChanceEra	= 0;
 	m_iCombatSpeedEra		= 3;
     m_iCombatParryingEra    = 0x1|0x10;
+    m_iCombatShipSeaRange   = 0;
 	m_iMagicFlags			= 0;
 	m_iMaxPolyStats			= 150;
 	m_iRacialFlags			= 0;
@@ -524,6 +525,7 @@ enum RC_TYPE
 	RC_COMBATFLAGS,				// m_iCombatFlags
 	RC_COMBATHITCHANCEERA,		// m_iCombatHitChanceEra
 	RC_COMBATPARRYINGERA,       // m_iCombatParryingEra
+	RC_COMBATSHIPSEARANGE,      // m_iCombatShipSeaRange
 	RC_COMBATSPEEDERA,			// m_iCombatSpeedEra
 	RC_COMMANDLOG,
 	RC_COMMANDPREFIX,
@@ -825,6 +827,7 @@ const CAssocReg CServerConfig::sm_szLoadKeys[RC_QTY + 1]
     { "COMBATFLAGS",			{ ELEM_MASK_INT,static_cast<uint>OFFSETOF(CServerConfig,m_iCombatFlags)			}},
     { "COMBATHITCHANCEERA",		{ ELEM_INT,		static_cast<uint>OFFSETOF(CServerConfig,m_iCombatHitChanceEra)	}},
     { "COMBATPARRYINGERA",		{ ELEM_MASK_INT,static_cast<uint>OFFSETOF(CServerConfig,m_iCombatParryingEra)	}},
+    { "COMBATSHIPSEARANGE",		{ ELEM_INT,		static_cast<uint>OFFSETOF(CServerConfig,m_iCombatShipSeaRange)	}},
     { "COMBATSPEEDERA",			{ ELEM_INT,		static_cast<uint>OFFSETOF(CServerConfig,m_iCombatSpeedEra)		}},
     { "COMMANDLOG",				{ ELEM_INT,		static_cast<uint>OFFSETOF(CServerConfig,m_iCommandLog)			}},
     { "COMMANDPREFIX",			{ ELEM_BYTE,	static_cast<uint>OFFSETOF(CServerConfig,m_cCommandPrefix)		}},
@@ -1261,6 +1264,12 @@ bool CServerConfig::r_LoadVal( CScript &s )
 			const int iVal = s.GetArgVal();
 			m_iCombatArcheryMovementDelay = maximum(iVal, 0);
             break;
+		}
+		case RC_COMBATSHIPSEARANGE:
+		{
+			const int iVal = s.GetArgVal();
+			m_iCombatShipSeaRange = maximum(iVal, 0);
+			break;
 		}
         case RC_COMBATFLAGS:
         {
