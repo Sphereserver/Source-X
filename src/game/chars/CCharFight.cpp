@@ -1650,7 +1650,7 @@ void CChar::Fight_HitTry()
 }
 
 // Distance from which I can hit
-int CChar::Fight_CalcRange( CItem * pWeapon, const CChar * pCharTarg ) const
+int CChar::Fight_CalcRange( CItem * pWeapon ) const
 {
 	ADDTOCALLSTACK("CChar::Fight_CalcRange");
 
@@ -1659,9 +1659,10 @@ int CChar::Fight_CalcRange( CItem * pWeapon, const CChar * pCharTarg ) const
 
 	// Fights between a ship and the sea (they need COMBAT_ALLOWHITFROMSHIP): the hull keeps a swimming creature away
 	//  from who stands on the deck. When one of the two is on a ship and the other is an NPC able to swim outside of it,
-	//  the reach of both is at least CombatShipSeaRange tiles (0 = disabled).
+	//  the reach of both is at least CombatShipSeaRange tiles (0 = disabled). The other one is my current fight target.
 	const int iShipSeaRange = g_Cfg.m_iCombatShipSeaRange;
-	if ( (iShipSeaRange > 0) && (pCharTarg != nullptr) && (iCharRange < iShipSeaRange) )
+	const CChar* pCharTarg = ((iShipSeaRange > 0) && (iCharRange < iShipSeaRange)) ? m_Fight_Targ_UID.CharFind() : nullptr;
+	if ( pCharTarg != nullptr )
 	{
 		const bool fMeOnShip = m_pArea && m_pArea->IsFlag(REGION_FLAG_SHIP);
 		const bool fTargOnShip = pCharTarg->m_pArea && pCharTarg->m_pArea->IsFlag(REGION_FLAG_SHIP);
@@ -1933,7 +1934,7 @@ WAR_SWING_TYPE CChar::Fight_Hit( CChar * pCharTarg )
             const WAR_SWING_TYPE swingTypeHold = fSwingNoRange ? m_atFight.m_iWarSwingState : WAR_SWING_READY;
 
 		    int	iMinDist = pWeapon ? pWeapon->GetRangeL() : 0;
-		    int	iMaxDist = Fight_CalcRange(pWeapon, pCharTarg);
+		    int	iMaxDist = Fight_CalcRange(pWeapon);
 		    if ( (dist < iMinDist) || (dist > iMaxDist) )
 		    {
 			    if ( !IsSetCombatFlags(COMBAT_STAYINRANGE) || (m_atFight.m_iWarSwingState != WAR_SWING_SWINGING) )
@@ -1983,7 +1984,7 @@ WAR_SWING_TYPE CChar::Fight_Hit( CChar * pCharTarg )
 		if (fSwingNoRange) // We don't want the animation to display if we are outside of range.
 		{
 			int	iMinDist = pWeapon ? pWeapon->GetRangeL() : 0;
-			int	iMaxDist = Fight_CalcRange(pWeapon, pCharTarg);
+			int	iMaxDist = Fight_CalcRange(pWeapon);
 			if (dist <  iMinDist || dist > iMaxDist)
 				return WAR_SWING_READY;
 		}
