@@ -4404,3 +4404,6 @@ When setting a property like MORE to the a spell or skill defname, trying to rea
 - Fixed: dumping the contents of a container on the ground (a pet's DROP, raising a corpse, Bone Armor on a corpse) kept handling a hair or beard after deleting it: it was moved to the ground deleted, or the next item was skipped and left in the container.
 - Fixed: when the "killed by" line was full (#1732), the remaining killers didn't get @Kill and Noto_Kill (fame, karma, kills): the loop stopped at the first name that didn't fit. Now only the names are left out of the line.
 - Added: sphere.ini setting CombatShipSeaRange (default 0 = disabled): in a fight between a char on a ship and an NPC able to swim (CAN_C_SWIM) outside of it, the melee reach of both is at least this many tiles. The hull keeps a swimming creature away from who stands on the deck, so without it they often can't reach each other in melee (fighting from a ship still needs COMBAT_ALLOWHITFROMSHIP). The longer reaches (RANGE of the char or of the weapon) are kept, NPCs on either side move in only up to this distance, and FIGHTRANGE now gives the reach against the current fight target.
+
+22-12-2026, Mulambo, DavideRei
+- Fixed: Archery resetting swing state with `COMBAT_STAYINRANGE` + `COMBAT_SWING_NORANGE` ini settings (#820)
