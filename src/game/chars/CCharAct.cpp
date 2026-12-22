@@ -5063,13 +5063,16 @@ TRIGRET_TYPE CChar::CheckLocationEffects(bool fStanding)
         }
         else if (g_Cfg.IsSkillFlag(iSkillActive, SKF_FIGHT) && g_Cfg.IsSkillFlag(iSkillActive, SKF_RANGED) && !IsSetCombatFlags(COMBAT_ARCHERYCANMOVE) && !IsStatFlag(STATF_ARCHERCANMOVE))
         {
+            _iTimeRangedStep = CWorldGameTime::GetCurrentTime().GetTimeRaw();
             // Moving prevents shooting, but must NOT reset the swing built up so far. Only abort a swing animation that is already in progress; keep the stored swing (READY).
             if (m_atFight.m_iWarSwingState == WAR_SWING_SWINGING)
             {
+                // The timer is the one of the aborted animation, not of the recoil: don't wait for the rest of it.
                 m_atFight.m_iWarSwingState = WAR_SWING_READY;
+                _SetTimeoutD(1);
             }
             // Keep timer active holding the swing action until the char stops moving.
-            if (_GetTimerDAdjusted() < 1)
+            else if (_GetTimerDAdjusted() < 1)
             {
                 _SetTimeoutD(1);
             }

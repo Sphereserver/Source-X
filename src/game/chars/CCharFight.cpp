@@ -1877,15 +1877,14 @@ WAR_SWING_TYPE CChar::Fight_Hit( CChar * pCharTarg )
 			return WAR_SWING_INVALID;
 		}
 
-	    if (( !IsSetCombatFlags(COMBAT_ARCHERYCANMOVE) && !IsStatFlag(STATF_ARCHERCANMOVE) ) && (m_pClient))
+	    if ( !IsSetCombatFlags(COMBAT_ARCHERYCANMOVE) && !IsStatFlag(STATF_ARCHERCANMOVE) && (m_atFight.m_iWarSwingState != WAR_SWING_EQUIPPING) )
 		{
-		    // Only start the swing this many tenths of a second after the char stopped moving.
-		    const int64 iLastWalk = CWorldGameTime::GetCurrentTime().GetTimeDiff(m_pClient->m_timeLastEventWalk) / MSECS_PER_TENTH;
-		    // Let recoil keep building while moving (EQUIPPING falls through to the recoil branch below).
-		    // READY/SWINGING can't proceed to the shot yet: hold the stored swing instead of resetting it.
-		    if ((iLastWalk < g_Cfg.m_iCombatArcheryMovementDelay) && (m_atFight.m_iWarSwingState != WAR_SWING_EQUIPPING))
+		    const int64 iTimeCur = CWorldGameTime::GetCurrentTime().GetTimeRaw();
+		    const int64 iWaitStep = (m_pClient ? m_pClient->m_timeLastEventWalk : _iTimeRangedStep) + (g_Cfg.m_iCombatArcheryMovementDelay * MSECS_PER_TENTH) - iTimeCur;
+		    const int64 iWait = std::max(iWaitStep, _iTimeRecoilEnd - iTimeCur);
+		    if (iWait > 0)
 		    {
-		        _SetTimeoutD(static_cast<int>(g_Cfg.m_iCombatArcheryMovementDelay - iLastWalk));
+		        _SetTimeout(iWait);
 		        return WAR_SWING_READY;
 		    }
 		}
@@ -1922,12 +1921,14 @@ WAR_SWING_TYPE CChar::Fight_Hit( CChar * pCharTarg )
                 SysMessageDefault(DEFMSG_COMBAT_ARCH_TOOCLOSE);
                 if ( !IsSetCombatFlags(COMBAT_STAYINRANGE) || (m_atFight.m_iWarSwingState != WAR_SWING_SWINGING) )
                     return swingTypeHold;
+                m_atFight.m_iWarSwingState = WAR_SWING_EQUIPPING;	// abort this swing
                 return WAR_SWING_EQUIPPING;
             }
             else if ( dist > iMaxDist )
             {
                 if ( !IsSetCombatFlags(COMBAT_STAYINRANGE) || (m_atFight.m_iWarSwingState != WAR_SWING_SWINGING) )
                     return swingTypeHold;
+                m_atFight.m_iWarSwingState = WAR_SWING_EQUIPPING;	// abort this swing
                 return WAR_SWING_EQUIPPING;
             }
         }
@@ -1945,6 +1946,7 @@ WAR_SWING_TYPE CChar::Fight_Hit( CChar * pCharTarg )
 		    {
 			    if ( !IsSetCombatFlags(COMBAT_STAYINRANGE) || (m_atFight.m_iWarSwingState != WAR_SWING_SWINGING) )
 				    return swingTypeHold;
+			    m_atFight.m_iWarSwingState = WAR_SWING_EQUIPPING;	// abort this swing
 			    return WAR_SWING_EQUIPPING;
 		    }
         }
@@ -1979,6 +1981,7 @@ WAR_SWING_TYPE CChar::Fight_Hit( CChar * pCharTarg )
                 m_atFight.m_iSwingAnimationDelay = 0;
         }
 
+        _iTimeRecoilEnd = CWorldGameTime::GetCurrentTime().GetTimeRaw() + (m_atFight.m_iRecoilDelay * MSECS_PER_TENTH);
         _SetTimeoutD(m_atFight.m_iRecoilDelay);   // Wait for the recoil time.
         m_atFight.m_iWarSwingState = WAR_SWING_READY;
         return WAR_SWING_READY;

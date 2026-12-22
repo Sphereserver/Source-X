@@ -1146,6 +1146,8 @@ public:
 	}
     bool	Attacker_Add(CChar * pChar, int iThreat = 0);
 	CChar * Attacker_GetLast() const;
+	int64 _iTimeRangedStep = 0;		// Last step taken while using a ranged weapon.
+	int64 _iTimeRecoilEnd = 0;		// When the recoil of the weapon ends (a step of a NPC overwrites its timer).
 	bool	Attacker_Delete(std::vector<LastAttackers>::iterator &itAttacker, bool fForced = false, ATTACKER_CLEAR_TYPE type = ATTACKER_CLEAR_FORCED);
 	bool	Attacker_Delete(int attackerIndex, bool fForced = false, ATTACKER_CLEAR_TYPE type = ATTACKER_CLEAR_FORCED);
 	bool	Attacker_Delete(const CChar * pChar, bool fForced = false, ATTACKER_CLEAR_TYPE type = ATTACKER_CLEAR_FORCED);
