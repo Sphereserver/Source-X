@@ -5069,7 +5069,10 @@ TRIGRET_TYPE CChar::CheckLocationEffects(bool fStanding)
                 m_atFight.m_iWarSwingState = WAR_SWING_READY;
             }
             // Keep timer active holding the swing action until the char stops moving.
-            _SetTimeoutD(1);
+            if (_GetTimerDAdjusted() < 1)
+            {
+                _SetTimeoutD(1);
+            }
         }
 
         if (_uiRecursingStep >= _kuiRecursingStepLimit)
