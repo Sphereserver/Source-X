@@ -1654,8 +1654,26 @@ int CChar::Fight_CalcRange( CItem * pWeapon ) const
 {
 	ADDTOCALLSTACK("CChar::Fight_CalcRange");
 
-	const int iCharRange = GetRangeH();
+	int iCharRange = GetRangeH();
 	const int iWeaponRange = pWeapon ? pWeapon->GetRangeH() : 0;
+
+	// Fights between a ship and the sea (they need COMBAT_ALLOWHITFROMSHIP): the hull keeps a swimming creature away
+	//  from who stands on the deck. When one of the two is on a ship and the other is an NPC able to swim outside of it,
+	//  the reach of both is at least CombatShipSeaRange tiles (0 = disabled). The other one is my current fight target.
+	const int iShipSeaRange = g_Cfg.m_iCombatShipSeaRange;
+	const CChar* pCharTarg = ((iShipSeaRange > 0) && (iCharRange < iShipSeaRange)) ? m_Fight_Targ_UID.CharFind() : nullptr;
+	if ( pCharTarg != nullptr )
+	{
+		const bool fMeOnShip = m_pArea && m_pArea->IsFlag(REGION_FLAG_SHIP);
+		const bool fTargOnShip = pCharTarg->m_pArea && pCharTarg->m_pArea->IsFlag(REGION_FLAG_SHIP);
+		if ( fMeOnShip != fTargOnShip )
+		{
+			const CChar* pCharSea = fMeOnShip ? pCharTarg : this;
+			if ( pCharSea->m_pNPC && pCharSea->Can(CAN_C_SWIM) )
+				iCharRange = iShipSeaRange;
+		}
+	}
+
 	return ( maximum(iCharRange , iWeaponRange) );
 }
 

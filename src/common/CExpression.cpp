@@ -2237,7 +2237,11 @@ bool CExpression::EvaluateConditionalSingle(
     }
 
     ASSERT(len < Str_TempLength());
-    ptcSubexpr = Str_GetTemp();
+    // Don't use Str_GetTemp here: while parsing the subexpression we may call script functions, which can fire many triggers
+    //  (eg. moving a char sends tooltips -> @ClientTooltip on every item around), using enough temp strings to wrap around
+    //  the Str_GetTemp ring and overwrite this buffer while we are still parsing it.
+    auto pSubexprBuf = _pBufs->m_poolExprTextBufs.acquireUnique();
+    ptcSubexpr = pSubexprBuf->data();
     memcpy(ptcSubexpr, ptcParsingStart, len);
     ptcSubexpr[len] = '\0';
 
@@ -2253,7 +2257,7 @@ bool CExpression::EvaluateConditionalSingle(
     {
         // If an expression is enclosed by parentheses, ParseScriptText needs to read both the open and the closed one, we cannot
         //  pass the string starting with the character after the '('.
-        ParseScriptText(ptcSubexpr, refExprContext, pScriptArgs, pSrc, 0);
+        ParseScriptText(ptcSubexpr, Str_TempLength(), refExprContext, pScriptArgs, pSrc, 0);
         fVal = bool(Exp_GetLLVal(ptcSubexpr));
     }
 
@@ -2415,7 +2419,10 @@ bool CExpression::EvaluateConditionalQval(
     ASSERT(pContext._pScriptObjI != nullptr);
 
     // Do NOT work on the original arguments, it WILL fuck up the original string!
-    tchar* ptcArgs = Str_GetTemp();
+    // Not using Str_GetTemp: the condition is evaluated (and may run script code) while ppCmds still points inside this buffer,
+    //  so a temp string ring wrap-around would overwrite the return values before we parse them.
+    auto pArgsBuf = _pBufs->m_poolExprTextBufs.acquireUnique();
+    tchar* ptcArgs = pArgsBuf->data();
     Str_CopyLimitNull(ptcArgs, ptcKey, Str_TempLength());
 
     // We only partially evaluated the QVAL parameters (it's a special case), so we need to parse the expressions (still have angular brackets at this stage)
@@ -2430,15 +2437,19 @@ bool CExpression::EvaluateConditionalQval(
 
     // Complete evaluation of the condition
     //  (do that in another string, since it may overwrite the arguments, which are written later in the same string).
-    tchar* ptcTemp = Str_GetTemp();
-    Str_CopyLimitNull(ptcTemp, ppCmds[0], Str_TempLength());
-    ParseScriptText(ptcTemp, pContext, pScriptArgs, pSrc, 0);
-    const bool fCondition = Exp_GetLLVal(ptcTemp);
+    bool fCondition;
+    {
+        auto pCondBuf = _pBufs->m_poolExprTextBufs.acquireUnique();
+        tchar* ptcCond = pCondBuf->data();
+        Str_CopyLimitNull(ptcCond, ppCmds[0], Str_TempLength());
+        ParseScriptText(ptcCond, pCondBuf->size(), pContext, pScriptArgs, pSrc, 0);
+        fCondition = Exp_GetLLVal(ptcCond);
+    }
 
     // Get the retval we want
     //	(we might as well work on the transformed original string, since at this point we don't care if we corrupt other arguments)
-    ptcTemp = ppCmds[(fCondition ? 1 : 2)];
-    ParseScriptText(ptcTemp, pContext, pScriptArgs, pSrc, 0);
+    tchar* ptcTemp = ppCmds[(fCondition ? 1 : 2)];
+    ParseScriptText(ptcTemp, pArgsBuf->size() - size_t(ptcTemp - ptcArgs), pContext, pScriptArgs, pSrc, 0);
 
     refStrVal = ptcTemp;
     if (refStrVal.IsEmpty())
@@ -2448,7 +2459,7 @@ bool CExpression::EvaluateConditionalQval(
 
 // TODO: fully move out the QVAL evaluation from here?
 int CExpression::ParseScriptText(
-    tchar * ptcResponse,
+    tchar * ptcResponse, size_t uiResponseCap,
     CScriptExprContext& pContext,
     CScriptTriggerArgsPtr const& pScriptArgs, CTextConsole * pSrc,
     int iFlags)
@@ -2605,7 +2616,7 @@ int CExpression::ParseScriptText(
                     pContext._fParseScriptText_Brackets = false;
 
                     tchar* ptcRecurseParse = ptcResponse + i;
-                    const int iLen = ParseScriptText(ptcRecurseParse, pContext, pScriptArgs, pSrc, 4);
+                    const int iLen = ParseScriptText(ptcRecurseParse, uiResponseCap - size_t(i), pContext, pScriptArgs, pSrc, 4);
 
                     pContext._fParseScriptText_Brackets = true;
                     -- pContext._iParseScriptText_Reentrant;
@@ -2638,7 +2649,7 @@ int CExpression::ParseScriptText(
 
             // Parse what's inside the open bracket
             tchar* ptcRecurseParse = ptcResponse + i;
-            const int iLen = ParseScriptText(ptcRecurseParse, pContext, pScriptArgs, pSrc, 2 );
+            const int iLen = ParseScriptText(ptcRecurseParse, uiResponseCap - size_t(i), pContext, pScriptArgs, pSrc, 2 );
 
             pContext._fParseScriptText_Brackets = true;
             --pContext._iParseScriptText_Reentrant;
@@ -2746,12 +2757,23 @@ int CExpression::ParseScriptText(
             //-- In the output string, substitute the raw substring with its parsed value
             EXC_SET_BLOCK("mem shifting");
 
-            const size_t uiWriteValLen = sVal.GetLength();
+            size_t uiWriteValLen = sVal.GetLength();
+            const tchar * const ptcLeftover = ptcResponse + i + 1;	// End of the statement we just evaluated
+            const size_t uiLeftoverLen = strlen(ptcLeftover) + 1;
+
+            // The value must fit in the buffer, with the text after it: else it's truncated (the text before and after it
+            //  is already in the buffer, so it fits).
+            if (uiSubstitutionBegin + uiWriteValLen + uiLeftoverLen > uiResponseCap)
+            {
+                const size_t uiFixedLen = uiSubstitutionBegin + uiLeftoverLen;
+                const size_t uiMaxValLen = (uiFixedLen < uiResponseCap) ? (uiResponseCap - uiFixedLen) : 0;
+                g_Log.EventWarn("The value of <%s> (%" PRIuSIZE_T " chars) doesn't fit in the line (max %" PRIuSIZE_T " chars): truncated to %" PRIuSIZE_T " chars.\n",
+                    ptcKey, uiWriteValLen, uiResponseCap - 1, uiMaxValLen);
+                uiWriteValLen = uiMaxValLen;
+            }
 
             // Make room for the obtained value, moving to left (if it's shorter than the scripted statement) or right (if longer) the string characters after it.
             tchar* ptcDest = ptcResponse + uiSubstitutionBegin + uiWriteValLen; // + iWriteValLen because we need to leave the space for the replacing keyword
-            const tchar * const ptcLeftover = ptcResponse + i + 1;	// End of the statement we just evaluated
-            const size_t uiLeftoverLen = strlen(ptcLeftover) + 1;
             memmove(ptcDest, ptcLeftover, uiLeftoverLen);
 
             // Insert the obtained value in the room we created.

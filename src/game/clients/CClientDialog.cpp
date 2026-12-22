@@ -280,7 +280,7 @@ TRIGRET_TYPE CClient::Menu_OnSelect( const CResourceID& rid, int iSelect, CObjBa
 	return TRIGRET_ENDIF;
 }
 
-bool CMenuItem::ParseLine( tchar * pszArgs, CScriptObj * pObjBase, CTextConsole * pSrc )
+bool CMenuItem::ParseLine( tchar * pszArgs, size_t uiArgsCap, CScriptObj * pObjBase, CTextConsole * pSrc )
 {
 	ADDTOCALLSTACK("CMenuItem::ParseLine");
 
@@ -325,7 +325,7 @@ bool CMenuItem::ParseLine( tchar * pszArgs, CScriptObj * pObjBase, CTextConsole 
     CScriptExprContext scpContext{
         ._pScriptObjI = pObjBase ? pObjBase : &g_Serv
     };
-    CExpression::GetExprParser().ParseScriptText( pszArgs, scpContext, CScriptParserBufs::GetCScriptTriggerArgsPtr(), pSrc );
+    CExpression::GetExprParser().ParseScriptText( pszArgs, uiArgsCap - size_t(pszArgs - pszArgStart), scpContext, CScriptParserBufs::GetCScriptTriggerArgsPtr(), pSrc );
 
 	// Parsing @color
 	if ( *pszArgs == '@' )
@@ -381,7 +381,7 @@ void CClient::Menu_Setup( CResourceID rid, CObjBase * pObj )
 		return;
 	}
     CScriptExprContext scpContext{._pScriptObjI = pObj};
-    CExpression::GetExprParser().ParseScriptText( s.GetKeyBuffer(), scpContext, CScriptParserBufs::GetCScriptTriggerArgsPtr(), m_pChar );
+    CExpression::GetExprParser().ParseScriptText( s.GetKeyBuffer(), s.GetKeyBufferCapacityFrom(s.GetKeyBuffer()), scpContext, CScriptParserBufs::GetCScriptTriggerArgsPtr(), m_pChar );
 
 	CMenuItem item[MAX_MENU_ITEMS];
 	item[0].m_sText = s.GetKey();
@@ -394,7 +394,7 @@ void CClient::Menu_Setup( CResourceID rid, CObjBase * pObj )
 			continue;
 
 		++i;
-		if ( ! item[i].ParseLine( s.GetArgRaw(), pObj, m_pChar ))
+		if ( ! item[i].ParseLine( s.GetArgRaw(), s.GetKeyBufferCapacityFrom(s.GetArgRaw()), pObj, m_pChar ))
 			--i;
 
 		if ( i >= (ARRAY_COUNT( item ) - 1))

@@ -269,7 +269,7 @@ bool CChar::RaiseCorpse( CItemCorpse * pCorpse )
 	return true;
 }
 
-size_t CItemCorpse::GetContentCount() const noexcept
+size_t CItemCorpse::GetContentCountShown() const noexcept
 {
     size_t uiCount = 0;
     for (const CSObjContRec* pRec : _Contents)
