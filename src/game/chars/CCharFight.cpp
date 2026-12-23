@@ -1633,6 +1633,16 @@ void CChar::Fight_HitTry()
 			return;
 		}
 		case WAR_SWING_SWINGING:	// must come back here again to complete
+            if (m_pNPC && !_IsTimerSet() && (GetAttackersCount() > 1))
+            {
+                // The swing is held because the target is too far away or out of sight: don't wait for it if someone else can be attacked.
+                // Don't call Fight_Attack for the same target: it forgets at once a target that can't be seen.
+                CChar *pBestTarg = NPC_FightFindBestTarget();
+                if (pBestTarg && (pBestTarg != pCharTarg) && CanSee(pBestTarg))
+                {
+                    Fight_Attack(pBestTarg);
+                }
+            }
             if (!_IsTimerSet())
             {
                 // This happens (only with both PreHit and Swing_NoRange on) if i can't land the hit right now, otherwise retHit
