@@ -113,7 +113,7 @@ CChar * CChar::NPC_FightFindBestTarget(const std::vector<CChar*>* pvExcludeList)
                     continue;
                 }
             }
-            if (!pClosest)
+            if (!pClosest || (!CanSee(pClosest) && CanSee(pChar)))  // if there's no better choice, prefer who i can see
                 pClosest = pChar;
 
             int iDist = GetDist(pChar);
