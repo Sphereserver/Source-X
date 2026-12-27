@@ -3332,7 +3332,7 @@ int CChar::Skill_Act_Breath( SKTRIG_TYPE stage )
 	{
 		UpdateStatVal( STAT_DEX, -10 );
 		if ( !g_Cfg.IsSkillFlag( Skill_GetActive(), SKF_NOANIM ) )
-			UpdateAnimate( ANIM_MON_Stomp );
+			UpdateAnimate( ANIM_STOMP );	// translated: only some monsters have the stomp action
 
 		_SetTimeout(3000);
 		return 0;

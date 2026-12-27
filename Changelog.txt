@@ -4407,3 +4407,8 @@ When setting a property like MORE to the a spell or skill defname, trying to rea
 
 22-12-2026, Mulambo, DavideRei
 - Fixed: Archery resetting swing state with `COMBAT_STAYINRANGE` + `COMBAT_SWING_NORANGE` ini settings (#820)
+
+27-12-2026, DavideRei
+- Added: char function ANIMRAW action, frame delay, frame count (same arguments as ANIM): it plays the action number as it is, without translating it. ANIM reads the number as a human action and picks the matching one for the body (and for who is riding), so it couldn't play a given action of a monster or an animal. With ANIMRAW the number is the one of the body type and nothing is replaced if the body doesn't have that action. ANIM is unchanged.
+- Fixed: the breath of the NPCs with brain_dragon played a random attack: it asked for the stomp with its monster number (12), which was read as the human two handed attack. Now it asks for ANIM_STOMP (38), so the monsters having the stomp (by mobtypes.txt or ANIM= in the CHARDEF) play it.
+- Changed: ANIM 38 (stomp) on animals and sea monsters, which don't have it, plays an attack: they stood still or walked on the spot.

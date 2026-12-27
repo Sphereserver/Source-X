@@ -4491,14 +4491,14 @@ bool CChar::r_Verb( CScript &s, CTextConsole * pSrc ) // Execute command from sc
 				}
 			}
 			break;
-		case CHV_ANIM:
-			// ANIM, ANIM_TYPE action, bool fBackward = false, byte iFrameDelay = 1
+		case CHV_ANIM:		// ANIM action, frame delay = 0, frame count = 7: the action is a human one, translated to the matching action of the body.
+		case CHV_ANIMRAW:	// ANIMRAW, same arguments: the action is sent as it is, the number is the one of the body type (monster, animal, UOP...).
 			{
 				int64 Arg_piCmd[3];		// Maximum parameters in one line
 				int Arg_Qty = Str_ParseCmds(s.GetArgRaw(), Arg_piCmd, ARRAY_COUNT(Arg_piCmd));
 				if ( !Arg_Qty )
 					return false;
-				return UpdateAnimate((ANIM_TYPE)(Arg_piCmd[0]), true, false,
+				return UpdateAnimate((ANIM_TYPE)(Arg_piCmd[0]), (index == CHV_ANIM), false,
 					(Arg_Qty > 1) ? (uchar)(Arg_piCmd[1]) : (byte)0,
 					(Arg_Qty > 2) ? (uchar)(Arg_piCmd[2]) : (byte)7);
 			}

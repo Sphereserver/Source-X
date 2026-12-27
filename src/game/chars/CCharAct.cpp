@@ -1438,6 +1438,7 @@ ANIM_TYPE CChar::GenerateAnimate( ANIM_TYPE action, bool fTranslate, bool fBackw
                         return ANIM_MON_DIE2;
 
                     case ANIM_THROW:
+                    case ANIM_STOMP: //No stomp, use an attack
                         if (dispID == CREID_DOLPHIN) //Dolphin doesn't have ANIM_MON_ATTACK2 and ANIM_MON_ATTACK3
                         {
                             return ANIM_MON_AttackBow;
@@ -1501,6 +1502,7 @@ ANIM_TYPE CChar::GenerateAnimate( ANIM_TYPE action, bool fTranslate, bool fBackw
                         case ANIM_EAT:
                         case ANIM_PILLAGE:
                         case ANIM_THROW:
+                        case ANIM_STOMP:
                             return ANIM_ANI_FIDGET2;
 
                         default:
@@ -1730,6 +1732,7 @@ ANIM_TYPE CChar::GenerateAnimate( ANIM_TYPE action, bool fTranslate, bool fBackw
                         }
 
                     case ANIM_SUMMON:
+                    case ANIM_STOMP: //No stomp, use an attack
                         return ANIM_ANI_ATTACK1;
 
 	                default:
