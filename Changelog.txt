@@ -4407,3 +4407,7 @@ When setting a property like MORE to the a spell or skill defname, trying to rea
 
 22-12-2026, Mulambo, DavideRei
 - Fixed: Archery resetting swing state with `COMBAT_STAYINRANGE` + `COMBAT_SWING_NORANGE` ini settings (#820)
+
+31-12-2026, nightNR
+- Fixed: the hidden terrain 0x1DB ("nodraw", used over the floor of many cave and dungeon entrances) was handled as walkable ground. A char stepping there from a slightly lower tile ended up on the invisible slope instead of the floor, out of reach of the map teleporter (e.g. on map 2, from 315,1330,-33 to the north, the Lizard Passage), and FIX moved it up. It is now ignored like the terrain 0x2, as the clients do. The 0x1DB tiles without a floor item can't be walked on anymore.
+- Fixed: on a tile with "nodraw" terrain and no floor within reach, a char could step up to the first floor over its head, at any height.

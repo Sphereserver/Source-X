@@ -1105,6 +1105,8 @@ enum TERRAINID_TYPE
     TERRAIN_WATER5	= 0x0136,
     TERRAIN_WATER6	= 0x0137,
 
+    TERRAIN_HOLE2	= 0x01db,	// "NODRAW" too: hidden terrain over the floor of the cave and dungeon entrances.
+
     TERRAIN_NULL	= 0x0244,	// impassible interdungeon
 
     TERRAIN_QTY     = 0x4000	// Terrain tile qty
