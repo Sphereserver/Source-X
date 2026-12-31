@@ -322,7 +322,7 @@ bool CChar::CanSeeLOS_New( const CPointMap &ptDst, CPointMap *pptBlock, int iMax
 				//#define MAPTILEMAX maximum(maximum(maximum(pBlock->GetTerrain(0,0)->m_z, pBlock->GetTerrain(0,1)->m_z), pBlock->GetTerrain(1,0)->m_z), pBlock->GetTerrain(1,1)->m_z);
 				//#define MAPTILEZ pBlock->GetTerrain(UO_BLOCK_OFFSET(ptNow.m_x), UO_BLOCK_OFFSET(ptNow.m_y))->m_z;
 
-				if ( (terrainid != TERRAIN_HOLE) && (terrainid != 475) )
+				if ( !CUOMapMeter::IsTerrainHole(terrainid) )
 				{
 					if ( terrainid < 430 || terrainid > 437 )
 					{

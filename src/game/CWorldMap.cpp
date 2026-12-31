@@ -1215,7 +1215,7 @@ void CWorldMap::GetFixPoint( const CPointMap & pt, CServerMapBlockingState & blo
 	if ( ! pMeter )
 		return;
 
-	if ( pMeter->m_wTerrainIndex == TERRAIN_HOLE )
+	if ( CUOMapMeter::IsTerrainHole( pMeter->m_wTerrainIndex ) )
 	{
 		uiBlockThis = 0;
 	}
@@ -1499,7 +1499,7 @@ void CWorldMap::GetHeightPoint(const CPointMap & pt, CServerMapBlockingState & b
 	if (!pMapTop)
 		return;
 	//DEBUG_ERR(("pMeter->m_wTerrainIndex 0%x dwBlockThis (0%x)\n",pMeter->m_wTerrainIndex,dwBlockThis));
-    if (pMapTop->m_wTerrainIndex == TERRAIN_HOLE)
+    if (CUOMapMeter::IsTerrainHole(pMapTop->m_wTerrainIndex))
     {
         uiBlockThis = 0;
     }
@@ -1527,6 +1527,11 @@ void CWorldMap::GetHeightPoint(const CPointMap & pt, CServerMapBlockingState & b
 	if ( block.m_Bottom.m_z == UO_SIZE_MIN_Z )
 	{
 		block.m_Bottom = block.m_Lowest;
+		// No terrain and no floor within reach: don't step up to a floor over my head (same limit of the land tiles in CanStandAt).
+		if ( CUOMapMeter::IsTerrainHole(pMapTop->m_wTerrainIndex) && (block.m_Bottom.m_z > block.m_iHeight + 3) )
+		{
+			block.m_Bottom.m_uiBlockFlags |= CAN_I_BLOCK;
+		}
 		if ( block.m_Top.m_z == block.m_Bottom.m_z )
 		{
 			block.m_Top.m_uiBlockFlags = 0;
@@ -1749,7 +1754,7 @@ void CWorldMap::GetHeightPoint2( const CPointMap & pt, CServerMapBlockingState &
         const CUOMapMeter * pMeter = pMapBlock->GetTerrain(UO_BLOCK_OFFSET(pt.m_x), UO_BLOCK_OFFSET(pt.m_y));
         ASSERT(pMeter);
 
-        if (pMeter->m_wTerrainIndex == TERRAIN_HOLE)
+        if (CUOMapMeter::IsTerrainHole(pMeter->m_wTerrainIndex))
             uiBlockThis = 0;
         else if (pMeter->m_wTerrainIndex == TERRAIN_NULL)	// inter dungeon type.
             uiBlockThis = CAN_I_BLOCK;

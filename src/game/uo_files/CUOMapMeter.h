@@ -28,6 +28,7 @@ struct CUOMapMeter
     int8 m_z;
 
     static bool IsTerrainNull( word wTerrainIndex );
+    static bool IsTerrainHole( word wTerrainIndex );    // Not drawn by the client and ignored by its movement checks.
 } PACK_NEEDED;
 
 
