@@ -1,5 +1,5 @@
 # SphereServer systemd service file
-# Copyright 2025 SphereServer development team
+# Copyright 2027 SphereServer development team
 # SPDX-License-Identifier: Apache-2.0
 
 [Unit]

@@ -1,7 +1,7 @@
 // Microsoft Visual C++ generated resource script (hand-edited).
 //
 #include "win_resource.h"
-#define COPYRIGHT_STR "Copyright (C) 1998-2026 SphereServer development team"
+#define COPYRIGHT_STR "Copyright (C) 1998-2027 SphereServer development team"
 
 #define APSTUDIO_READONLY_SYMBOLS
 /////////////////////////////////////////////////////////////////////////////
