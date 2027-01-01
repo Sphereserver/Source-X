@@ -5,7 +5,7 @@ add_subdirectory(mariadb_connector_c)
 add_subdirectory(object_ptr)
 add_subdirectory(parallel_hashmap)
 add_subdirectory(rand)
-add_subdirectory(regex)
+add_subdirectory(srell)
 #add_subdirectory(simde)
 add_subdirectory(twofish)
 
@@ -37,7 +37,7 @@ foreach(tgt ${TARGETS})
         INTERFACE
             rand # header only lib
         INTERFACE
-            regex # header only lib
+            srell # header only lib
     )
 
     # workaround, INCLUDE_DIRECTORIES aren't propagated to projects linking interface libraries...
@@ -48,7 +48,7 @@ foreach(tgt ${TARGETS})
         PRIVATE $<TARGET_PROPERTY:object_ptr,INTERFACE_INCLUDE_DIRECTORIES>
         PRIVATE $<TARGET_PROPERTY:parallel_hashmap,INTERFACE_INCLUDE_DIRECTORIES>
         PRIVATE $<TARGET_PROPERTY:rand,INTERFACE_INCLUDE_DIRECTORIES>
-        PRIVATE $<TARGET_PROPERTY:regex,INTERFACE_INCLUDE_DIRECTORIES>
+        PRIVATE $<TARGET_PROPERTY:srell,INTERFACE_INCLUDE_DIRECTORIES>
     )
 
     # import the compile_definitions defined by the INTERFACE targets

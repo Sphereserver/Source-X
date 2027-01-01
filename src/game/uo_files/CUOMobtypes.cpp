@@ -93,7 +93,7 @@ void CUOMobTypes::Load()
                 }
                 mobTypesRow.m_uiFlags = *iconv;
 
-                if (uiAnimIndex <= _vMobTypesEntries.size()) //Safety check
+                if (uiAnimIndex < _vMobTypesEntries.size()) //Safety check
                 {
                     _vMobTypesEntries[uiAnimIndex] = mobTypesRow;
                 }

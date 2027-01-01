@@ -35,7 +35,11 @@
 #define _WIN32_WINNT_WIN10                  0x0A00 // Windows 10
 */
 #ifndef _WIN32_WINNT
-	#define _WIN32_WINNT 0x0501	// By default we target Windows XP
+    // Windows 7 (minimum supported by the MSVC v143 toolset).
+	#define _WIN32_WINNT 0x0601
+#endif
+#ifndef WINVER
+    #define WINVER _WIN32_WINNT
 #endif
 
 #undef FD_SETSIZE

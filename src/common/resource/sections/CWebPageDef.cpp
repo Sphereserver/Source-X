@@ -221,7 +221,7 @@ bool CWebPageDef::r_Verb( CScript & s, CTextConsole * pSrc )	// some command on 
                     CScriptExprContext scpContext{._pScriptObjI = pChar};
                     CScriptTriggerArgsPtr pScriptArgs = CScriptParserBufs::GetCScriptTriggerArgsPtr();
                     CExpression::GetExprParser().ParseScriptText(
-                        Str_MakeFiltered(pszTmp2),
+                        Str_MakeFiltered(pszTmp2), Str_TempLength(),
                         scpContext, pScriptArgs,
                         &g_Serv, 1 );
 
@@ -250,7 +250,7 @@ bool CWebPageDef::r_Verb( CScript & s, CTextConsole * pSrc )	// some command on 
                     CScriptExprContext scpContext{._pScriptObjI = pStone};
                     CScriptTriggerArgsPtr pScriptArgs = CScriptParserBufs::GetCScriptTriggerArgsPtr();
                     CExpression::GetExprParser().ParseScriptText(
-                        Str_MakeFiltered(pszTmp2),
+                        Str_MakeFiltered(pszTmp2), Str_TempLength(),
                         scpContext, pScriptArgs,
                         &g_Serv, 1);
 
@@ -272,7 +272,7 @@ bool CWebPageDef::r_Verb( CScript & s, CTextConsole * pSrc )	// some command on 
                     CScriptExprContext scpContext{._pScriptObjI = pPage};
                     CScriptTriggerArgsPtr pScriptArgs = CScriptParserBufs::GetCScriptTriggerArgsPtr();
                     CExpression::GetExprParser().ParseScriptText(
-                        Str_MakeFiltered(pszTmp2),
+                        Str_MakeFiltered(pszTmp2), Str_TempLength(),
                         scpContext, pScriptArgs,
                         &g_Serv, 1 );
 
@@ -350,7 +350,7 @@ bool CWebPageDef::WebPageUpdate( bool fNow, lpctstr pszDstName, CTextConsole * p
             CScriptExprContext scpContext{._pScriptObjI = this};
             CScriptTriggerArgsPtr pScriptArgs = CScriptParserBufs::GetCScriptTriggerArgsPtr();
             expr_parser.ParseScriptText(
-                pszTmp, scpContext, pScriptArgs,
+                pszTmp, Str_TempLength(), scpContext, pScriptArgs,
                 pSrc, 1 );
 
             FileOut.SysMessage( pszTmp );
@@ -393,7 +393,7 @@ bool CWebPageDef::WebPageUpdate( bool fNow, lpctstr pszDstName, CTextConsole * p
 		// Look for stuff we can displace here. %STUFF%
         CScriptExprContext scpContext{._pScriptObjI = this};
         CScriptTriggerArgsPtr pScriptArgs = CScriptParserBufs::GetCScriptTriggerArgsPtr();
-        expr_parser.ParseScriptText( pszHead,
+        expr_parser.ParseScriptText( pszHead, Str_TempLength() - size_t(pszHead - pszTmp),
             scpContext, pScriptArgs,
             pSrc, 1 );
 		FileOut.SysMessage( pszHead );

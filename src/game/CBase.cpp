@@ -381,7 +381,7 @@ bool CBaseBaseDef::r_LoadVal( CScript & s )
 			SetTypeName( s.GetArgStr());
 			return true;
 		case OBC_RESOURCES:
-			m_BaseResources.Load(s.GetArgStr());
+			m_BaseResources.Load(s.GetArgStr(), RES_ITEMDEF);	// items to make an item, or carved from a corpse: a bare ID is an item
 			return true;
 		case OBC_RESLEVEL:
             return( SetResLevel(enum_alias_cast<RESDISPLAY_VERSION>(s.GetArgCVal())) );

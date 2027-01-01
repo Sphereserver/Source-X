@@ -27,6 +27,13 @@ public:
 	bool IsCorpseResurrectable(CChar* pCharHealer, CChar* pCharGhost) const;
 	CChar * IsCorpseSleeping() const;
     virtual int GetWeight(word amount = 0) const override;
+
+    /**
+     * Calculates the number of items shown for the corpse container.
+     *
+     * @return The number of items in the corpse container without hair and facial hair.
+     */
+    virtual size_t GetContentCountShown() const noexcept override;
 };
 
 

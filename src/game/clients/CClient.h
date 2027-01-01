@@ -91,7 +91,7 @@ struct CMenuItem 	    // describe a menu item.
 	word m_color;
 	CSString m_sText;
 
-	bool ParseLine( tchar * pszArgs, CScriptObj * pObjBase, CTextConsole * pSrc );
+	bool ParseLine( tchar * pszArgs, size_t uiArgsCap, CScriptObj * pObjBase, CTextConsole * pSrc );
 };
 
 
@@ -149,6 +149,18 @@ public:
 	int64 m_timeLastEvent;		    // Last time we got event from client.
 	int64 m_timeLastEventWalk;	    // Last time we got a walk event from client
 	int64 m_timeNextEventWalk;		// Fastwalk prevention: only allow more walk requests after this timer
+
+    // Classic UO Web Identity data, filled by PacketSystemInfo only if the secret matched.
+    struct CWebIdentity
+    {
+        bool m_fReceived{false};
+        CSString m_sUserId;
+        CSString m_sConnectingIp;
+        CSString m_sExternalAuthProvider;
+        CSString m_sExternalAuthUsername;
+        CSString m_sExternalAuthId;
+        CSString m_sRole;
+    } m_webIdentity;
 
 	// Context of the targetting setup. depends on CLIMODE_TYPE m_Targ_Mode
 	union
@@ -250,7 +262,7 @@ public:
 
 	// Throwing weapons stuff (this is used to play weapon returning anim after throw it)
 	int64 m_timeLastSkillThrowing;          // Last time we throw the weapon
-	CObjBase* m_pSkillThrowingTarg;			// Object from where the anim will return from
+	CUID m_uidSkillThrowingTarg;			// Object from where the anim will return from (a UID: the object can be deleted before the anim)
 	ITEMID_TYPE m_SkillThrowingAnimID;		// Weapon anim ID (AMMOANIM)
 	dword m_SkillThrowingAnimHue;			// Weapon anim hue (AMMOANIMHUE)
 	dword m_SkillThrowingAnimRender;		// Weapon anim render (AMMOANIMRENDER)

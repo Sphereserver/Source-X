@@ -271,7 +271,7 @@ void CNTWindow::List_AddSingle(COLORREF color, LPCTSTR ptcText)
 {
 	const int iMaxTextLen = (64 * 1024);
 
-	const int iTextLen = (int)strlen(ptcText);
+	const int iTextLen = Utf8ToRichEditLen(ptcText, static_cast<int>(strlen(ptcText)));
 	const int iNewLen = m_iLogTextLen + iTextLen;
 
 	if ( iNewLen > iMaxTextLen )
@@ -297,8 +297,7 @@ void CNTWindow::List_AddSingle(COLORREF color, LPCTSTR ptcText)
 	cf.crTextColor = color;
 	m_wndLog.SetSelectionCharFormat( cf );
 
-    //m_wndLog.SetRedraw(TRUE);
-	m_wndLog.ReplaceSel(ptcText);
+	ReplaceSelUtf8(m_wndLog.m_hWnd, ptcText);
 
 	m_iLogTextLen += iTextLen;
 	m_wndLog.SetSel( m_iLogTextLen, m_iLogTextLen );
@@ -318,7 +317,7 @@ void CNTWindow::List_AddGroup(std::deque<std::unique_ptr<ConsoleOutput>>&& msgs)
 	int iTotalTextLen = 0;
 	for (std::unique_ptr<ConsoleOutput> const& co : moved_msgs)
 	{
-		iTotalTextLen += co->GetTextString().GetLength();
+		iTotalTextLen += Utf8ToRichEditLen(co->GetTextString().GetBuffer(), co->GetTextString().GetLength());
 	}
 
 	const int iNewLen = m_iLogTextLen + iTotalTextLen;
@@ -337,7 +336,7 @@ void CNTWindow::List_AddGroup(std::deque<std::unique_ptr<ConsoleOutput>>&& msgs)
 	{
 		const COLORREF color = (COLORREF)CTColToRGB(co->GetTextColor());
 		const lpctstr ptcText = co->GetTextString().GetBuffer();
-		const int iTextLen = co->GetTextString().GetLength();
+		const int iTextLen = Utf8ToRichEditLen(ptcText, co->GetTextString().GetLength());
 
 		m_wndLog.SetSel(m_iLogTextLen, m_iLogTextLen + iTextLen);
 
@@ -348,7 +347,7 @@ void CNTWindow::List_AddGroup(std::deque<std::unique_ptr<ConsoleOutput>>&& msgs)
 		cf.crTextColor = color;
 		m_wndLog.SetSelectionCharFormat(cf);
 
-		m_wndLog.ReplaceSel(ptcText);
+		ReplaceSelUtf8(m_wndLog.m_hWnd, ptcText);
 
 		m_iLogTextLen += iTextLen;
 		m_wndLog.SetSel(m_iLogTextLen, m_iLogTextLen);

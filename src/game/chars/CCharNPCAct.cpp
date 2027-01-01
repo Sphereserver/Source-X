@@ -185,8 +185,9 @@ bool CChar::NPC_OnVerb( CScript &s, CTextConsole * pSrc ) // Execute command fro
 	case NV_RELEASE:
 		NPC_PetRelease();
 		break;
-	case NV_RESTOCK:	// individual restock command.
-		return NPC_Vendor_Restock(true, s.GetArgVal() != 0);
+	case NV_RESTOCK:	// individual restock command: empty the stock and fill it again now (the argument is ignored,
+						//  RESTOCK 1 used to add the stock without emptying it, doubling what was left).
+		return NPC_Vendor_Restock(true);
 	case NV_RUN:
 		m_Act_p = GetTopPoint();
 		m_Act_p.Move( GetDirStr( s.GetArgRaw()));

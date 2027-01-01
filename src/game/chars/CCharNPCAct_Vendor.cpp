@@ -41,21 +41,23 @@ bool CChar::NPC_Vendor_Restock(bool fForce, bool fFillStock)
 	if ( IsStatFlag(STATF_PET) || !NPC_IsVendor() )
 		return false;
 
-	bool bRestockNow = false;
-        int64 iRestockDelay = 10 * 60 * MSECS_PER_SEC;  // 10 Minutes delay
+	// fForce (RESTOCK on the vendor): restock now, even with TAG.NoRestock.
+	bool bRestockNow = fForce;
+	int64 iRestockDelay = 10 * 60 * MSECS_PER_SEC;  // 10 Minutes delay
 
-    if ( !fForce && (CWorldGameTime::GetCurrentTime().GetTimeDiff(m_pNPC->m_timeRestock) >= 0))
+	CRegionWorld *region = GetRegion();
+	if ( region != nullptr )
 	{
-        bRestockNow = true; // restock timeout has expired, make it restock again (unless it's declared to do not restock in the bellow lines).
-		CRegionWorld *region = GetRegion();
-		if( region != nullptr )
-		{
-			CVarDefCont *vardef = region->m_TagDefs.GetKey("RestockVendors");
-			if( vardef != nullptr )
-				iRestockDelay = vardef->GetValNum() * MSECS_PER_TENTH;  // backwards: it was working on tenths in scripts before, keep it like that and update it to seconds.
-			if ( region->m_TagDefs.GetKey("NoRestock") != nullptr )
-				bRestockNow = false;
-		}
+		CVarDefCont *vardef = region->m_TagDefs.GetKey("RestockVendors");
+		if ( vardef != nullptr )
+			iRestockDelay = vardef->GetValNum() * MSECS_PER_TENTH;  // backwards: it was working on tenths in scripts before, keep it like that and update it to seconds.
+	}
+
+	if ( !fForce && (CWorldGameTime::GetCurrentTime().GetTimeDiff(m_pNPC->m_timeRestock) >= 0))
+	{
+		bRestockNow = true; // restock timeout has expired, make it restock again (unless it's declared to do not restock in the bellow lines).
+		if ( (region != nullptr) && (region->m_TagDefs.GetKey("NoRestock") != nullptr) )
+			bRestockNow = false;
 		if ( m_TagDefs.GetKey("NoRestock") != nullptr )
 			bRestockNow = false;
 	}

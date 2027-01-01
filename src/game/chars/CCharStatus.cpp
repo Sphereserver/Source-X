@@ -1007,27 +1007,22 @@ bool CChar::CanDisturb( const CChar *pChar ) const
 bool CChar::CanSeeAsDead( const CChar *pChar) const
 {
 	ADDTOCALLSTACK("CChar::CanSeeAsDead");
-	int iDeadCannotSee = g_Cfg.m_fDeadCannotSeeLiving;
-	if ( iDeadCannotSee && !pChar->IsStatFlag(STATF_DEAD) && !IsPriv(PRIV_GM) )
-	{
-		if ( pChar->m_pPlayer )
-		{
-		    // Dead NPCs should always see their owners (is there such thing as dead NPC?).
-            if (IsNPC() && NPC_PetGetOwner() == pChar) {
-                return true;
-            }
+	const int iDeadCannotSee = g_Cfg.m_fDeadCannotSeeLiving;
+	if ( !pChar || !iDeadCannotSee || pChar->IsStatFlag(STATF_DEAD) || IsPriv(PRIV_GM) )
+		return true;
 
-		    if (iDeadCannotSee == 2) {
-		        return false;
-            }
-		}
-		else
-		{
-			if ( (pChar->NPC_PetGetOwner() != this) && (pChar->m_pNPC->m_Brain != NPCBRAIN_HEALER) )
-				return false;
-		}
+	if ( pChar->m_pPlayer )
+	{
+		// Dead NPCs should always see their owners (is there such thing as dead NPC?).
+		if ( IsNPC() && NPC_PetGetOwner() == pChar )
+			return true;
+		return iDeadCannotSee != 2;
 	}
-	return true;
+
+	if ( !pChar->m_pNPC )
+		return true;
+
+	return pChar->NPC_PetGetOwner() == this || pChar->m_pNPC->m_Brain == NPCBRAIN_HEALER;
 }
 
 bool CChar::CanSeeInContainer( const CItemContainer *pContItem ) const
@@ -2062,7 +2057,14 @@ CRegion *CChar::CheckValidMove( CPointMap &ptDest, uint64 *uiBlockFlags, DIR_TYP
         return nullptr;
 
     if (uiBlockFlags)
-        *uiBlockFlags = blockingState.m_Bottom.m_uiBlockFlags;
+    {
+        // Flags of the tile we stand on (CAN_I_CLIMB etc.). CAN_I_ROOF is removed because standing on a roof tile doesn't mean being covered.
+        *uiBlockFlags = blockingState.m_Bottom.m_uiBlockFlags & ~CAN_I_ROOF;
+        // Covered when anything is over our head, as on 56d: a roof, an upper floor (platform), a blocking static or the terrain (char under the ground).
+        // Hover tiles are excluded, they are only routes to follow.
+        if (blockingState.m_Top.m_uiBlockFlags & ~CAN_I_HOVER)
+            *uiBlockFlags |= CAN_I_ROOF;
+    }
     if (pClimbHeight && (blockingState.m_Bottom.m_uiBlockFlags & CAN_I_CLIMB))
         *pClimbHeight = blockingState.m_zClimbHeight;
 

@@ -381,6 +381,7 @@ public:
 	int  m_iCombatSpeedEra;			// define swing speed formula to use on physical combat.
 	int  m_iSpeedScaleFactor;		// fight skill delay = m_iSpeedScaleFactor / ( (dex + 100) * Weapon Speed ).
     uint m_iCombatParryingEra;      // Parrying behaviour flags
+    int  m_iCombatShipSeaRange;     // Min melee reach between a char on a ship and a swimming NPC outside of it (0 = disabled).
 	int  m_iSkillPracticeMax;		// max skill level a player can practice on dummies/targets upto.
 	bool m_fSkillDecay;				// Skills locked down decay while the other skills are used (default behaviour).
 	bool m_iPacketDeathAnimation;	// packet 02c
@@ -461,6 +462,11 @@ public:
 	CSString m_sStripPath;	// Strip Path for TNG and Axis.
 	bool m_fCUOStatus;      // Enable or disable the response to ConnectUO pings
 	bool m_fUOGStatus;      // Enable or disable the response to UOGateway pings
+
+    // Web identity secret from Classic UO Web Shard management (empty = feature disabled).
+    CSString m_sWebIdentity = {false};
+    // Reject clients that didn't send a valid web identity packet (only if m_sWebIdentity is set).
+    bool m_fWebIdentityForce = false;
 
 	int64 m_iWalkBuffer;	// Walk limiting code: buffer size (in tenths of second).
 	int m_iWalkRegen;		// Walk limiting code: regen speed (%)

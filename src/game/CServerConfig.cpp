@@ -201,6 +201,7 @@ CServerConfig::CServerConfig()
 	m_iCombatHitChanceEra	= 0;
 	m_iCombatSpeedEra		= 3;
     m_iCombatParryingEra    = 0x1|0x10;
+    m_iCombatShipSeaRange   = 0;
 	m_iMagicFlags			= 0;
 	m_iMaxPolyStats			= 150;
 	m_iRacialFlags			= 0;
@@ -524,6 +525,7 @@ enum RC_TYPE
 	RC_COMBATFLAGS,				// m_iCombatFlags
 	RC_COMBATHITCHANCEERA,		// m_iCombatHitChanceEra
 	RC_COMBATPARRYINGERA,       // m_iCombatParryingEra
+	RC_COMBATSHIPSEARANGE,      // m_iCombatShipSeaRange
 	RC_COMBATSPEEDERA,			// m_iCombatSpeedEra
 	RC_COMMANDLOG,
 	RC_COMMANDPREFIX,
@@ -744,6 +746,8 @@ enum RC_TYPE
 	RC_VERSION,
 	RC_WALKBUFFER,
 	RC_WALKREGEN,
+    RC_WEBIDENTITY,				// m_sWebIdentity
+    RC_WEBIDENTITYFORCE,		// m_fWebIdentityForce
 	RC_WOOLGROWTHTIME,			// m_iWoolGrowthTime
 	RC_WOPCOLOR,
 	RC_WOPFONT,
@@ -823,6 +827,7 @@ const CAssocReg CServerConfig::sm_szLoadKeys[RC_QTY + 1]
     { "COMBATFLAGS",			{ ELEM_MASK_INT,static_cast<uint>OFFSETOF(CServerConfig,m_iCombatFlags)			}},
     { "COMBATHITCHANCEERA",		{ ELEM_INT,		static_cast<uint>OFFSETOF(CServerConfig,m_iCombatHitChanceEra)	}},
     { "COMBATPARRYINGERA",		{ ELEM_MASK_INT,static_cast<uint>OFFSETOF(CServerConfig,m_iCombatParryingEra)	}},
+    { "COMBATSHIPSEARANGE",		{ ELEM_INT,		static_cast<uint>OFFSETOF(CServerConfig,m_iCombatShipSeaRange)	}},
     { "COMBATSPEEDERA",			{ ELEM_INT,		static_cast<uint>OFFSETOF(CServerConfig,m_iCombatSpeedEra)		}},
     { "COMMANDLOG",				{ ELEM_INT,		static_cast<uint>OFFSETOF(CServerConfig,m_iCommandLog)			}},
     { "COMMANDPREFIX",			{ ELEM_BYTE,	static_cast<uint>OFFSETOF(CServerConfig,m_cCommandPrefix)		}},
@@ -1043,7 +1048,9 @@ const CAssocReg CServerConfig::sm_szLoadKeys[RC_QTY + 1]
 	{ "VERSION",				{ ELEM_VOID,	0												}},
 	{ "WALKBUFFER",				{ ELEM_INT,		static_cast<uint>OFFSETOF(CServerConfig,m_iWalkBuffer)			}},
 	{ "WALKREGEN",				{ ELEM_INT,		static_cast<uint>OFFSETOF(CServerConfig,m_iWalkRegen)			}},
-	{ "WOOLGROWTHTIME",			{ ELEM_INT,		static_cast<uint>OFFSETOF(CServerConfig,m_iWoolGrowthTime)		}},
+    { "WEBIDENTITY",			{ ELEM_CSTRING, static_cast<uint>OFFSETOF(CServerConfig,m_sWebIdentity)			}},
+    { "WEBIDENTITYFORCE",		{ ELEM_BOOL, static_cast<uint>OFFSETOF(CServerConfig,m_fWebIdentityForce) }},
+    { "WOOLGROWTHTIME",			{ ELEM_INT,		static_cast<uint>OFFSETOF(CServerConfig,m_iWoolGrowthTime)		}},
 	{ "WOPCOLOR",				{ ELEM_INT,		static_cast<uint>OFFSETOF(CServerConfig,m_iWordsOfPowerColor)	}},
 	{ "WOPFONT",				{ ELEM_INT,		static_cast<uint>OFFSETOF(CServerConfig,m_iWordsOfPowerFont)		}},
 	{ "WOPPLAYER",				{ ELEM_BOOL,	static_cast<uint>OFFSETOF(CServerConfig,m_fWordsOfPowerPlayer)	}},
@@ -1257,6 +1264,12 @@ bool CServerConfig::r_LoadVal( CScript &s )
 			const int iVal = s.GetArgVal();
 			m_iCombatArcheryMovementDelay = maximum(iVal, 0);
             break;
+		}
+		case RC_COMBATSHIPSEARANGE:
+		{
+			const int iVal = s.GetArgVal();
+			m_iCombatShipSeaRange = maximum(iVal, 0);
+			break;
 		}
         case RC_COMBATFLAGS:
         {
@@ -3135,7 +3148,22 @@ CResourceScript * CServerConfig::AddResourceFile( lpctstr pszName )
     // Try to prevent dupes
     CResourceScript * pNewRes = FindResourceFile(szTitle);
     if ( pNewRes )
+    {
+        // Same name, but the known file isn't there anymore: it was moved to this folder (found by a resync).
+        // Keep the same CResourceScript, since the resources loaded from it are linked to it.
+        if ( !CSFile::FileExists(pNewRes->GetFilePath()) )
+        {
+            CSString sNewPath(szName);
+            if ( !CSFile::FileExists(sNewPath) )
+                sNewPath = CSFile::GetMergedFileName(m_sSCPBaseDir, szName);
+            if ( CSFile::FileExists(sNewPath) )
+            {
+                g_Log.Event(LOGL_EVENT, "Resource '%s' moved to '%s'.\n", pNewRes->GetFilePath(), sNewPath.GetBuffer());
+                pNewRes->SetMovedPath(sNewPath);
+            }
+        }
         return pNewRes;
+    }
 
     // Find correct path
 
@@ -4216,8 +4244,7 @@ bool CServerConfig::LoadResourceSection( CScript * pScript, bool fInsertSorted )
 		pNewLink->ScanSection( restype, fItemDefSection ? &fMultiRegion : nullptr );
 		if (fItemDefSection && fMultiRegion)
 		{
-			g_Log.Event(LOGM_INIT|LOGL_WARN, "Deprecated: multi '%s' is defined in an ITEMDEF section. Multi items should be defined as MULTIDEF.\n",
-				pNewLink->GetResourceName());
+			g_Log.EventDeprecated("Multi '%s' is defined in an ITEMDEF section. Multi items should be defined as MULTIDEF.\n", pNewLink->GetResourceName());
 		}
 	}
 	else if ( pNewDef && pVarNum )
@@ -5038,6 +5065,10 @@ bool CServerConfig::Load( bool fResync )
 	// ARGS:
 	//  fResync = just look for changes.
 
+	// Script files already indexed before this (re)load. On resync, files after these are new:
+	//  [RESOURCES] or the script dir listed them only now, so they were never loaded.
+	const size_t uiOldResourceFiles = m_ResourceFiles.size();
+
 	if ( ! fResync )
 	{
 		g_Install.FindInstall();
@@ -5102,7 +5133,17 @@ bool CServerConfig::Load( bool fResync )
 	}
 	else
 	{
-		m_scpTables.ReSync();
+		if ( !m_scpTables.ReSync() && m_scpTables.Open() )
+		{
+			// The file didn't change, but the folders listed in [RESOURCES] could have new or moved files: read them again.
+			m_scpTables.Seek();
+			while ( m_scpTables.FindNextSection() )
+			{
+				if ( m_scpTables.IsSectionType("RESOURCES") )
+					LoadResourceSection(&m_scpTables, true);
+			}
+			m_scpTables.Close();
+		}
 	}
 	m_scpTables.CloseForce();
 
@@ -5140,8 +5181,17 @@ bool CServerConfig::Load( bool fResync )
             //  Also, is it worth it by a performance cost? It looks like the greatest part of the cpu time is consumed in unique_ptr moving.
             LoadResources( pResFile, true /*false*/ );
         }
+        else if ( j >= uiOldResourceFiles )
+        {
+            // A file added by this resync: load it whole, like at startup.
+            // ReSync() would skip it: opening it in AddResourceFile already stored its size and date,
+            //  so it doesn't look like a first check or a changed file.
+            LoadResources( pResFile, true );
+        }
         else
+        {
 			pResFile->ReSync();
+        }
 
 		g_Serv.PrintPercent( (size_t)(j + 1), count);
 	}

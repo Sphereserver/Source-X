@@ -90,6 +90,9 @@ protected:
 public:
 	static const char *m_sClassName;
 	tchar * GetKeyBuffer();
+	// Size of the key buffer from ptc (a pointer in it, as GetArgRaw) on, terminator included: for ParseScriptText.
+	//  Outside of the buffer: only what's already there (strlen + 1).
+	size_t GetKeyBufferCapacityFrom(const tchar * ptc) const;
 	bool ParseKey(lpctstr ptcKey, lpctstr pszArgs);
 	bool ParseKey(lpctstr ptcKey);
 	void ParseKeyLate();

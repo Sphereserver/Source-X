@@ -19,30 +19,62 @@ extern "C"
 			tm tp;
 			memset(&tp, 0x00, sizeof(tp));
 			mktime(&tp);
-			return (int)tp.tm_zone;
-			}
+			return (int)tp.tm_gmtoff;
+		}
 	#endif // _BSD
 
 #else // _WIN32
-
     #include "common.h"
-	const OSVERSIONINFO * Sphere_GetOSInfo() noexcept
-	{
-		// NEVER return nullptr !
-		static OSVERSIONINFO g_osInfo;
-		if ( g_osInfo.dwOSVersionInfoSize != sizeof(g_osInfo) )
-		{
-			g_osInfo.dwOSVersionInfoSize = sizeof(g_osInfo);
-			if ( ! GetVersionExA(&g_osInfo))
-			{
-				// must be an old version of windows. win95 or win31 ?
-				memset( &g_osInfo, 0, sizeof(g_osInfo));
-				g_osInfo.dwOSVersionInfoSize = sizeof(g_osInfo);
-				g_osInfo.dwPlatformId = VER_PLATFORM_WIN32s;	// probably not right.
-			}
-		}
-		return &g_osInfo;
-	}
+    #include <cstring>
+
+    // NTSTATUS >= 0 means success.
+    typedef LONG (WINAPI *RtlGetVersion_t)(RTL_OSVERSIONINFOW *);
+
+    static OSVERSIONINFO Sphere_QueryOsVersion() noexcept
+    {
+        OSVERSIONINFO info{};
+        info.dwOSVersionInfoSize = sizeof(info);
+
+        // Always loaded, no need to free.
+        const HMODULE hNtDll = GetModuleHandleA("ntdll.dll");
+        const FARPROC proc = (hNtDll != nullptr) ? GetProcAddress(hNtDll, "RtlGetVersion") : nullptr;
+
+        // Shouldn't happen on Windows 7+, but never fail hard.
+        if (proc == nullptr)
+        {
+            return info;
+        }
+
+        RtlGetVersion_t pRtlGetVersion = nullptr;
+        static_assert(sizeof(pRtlGetVersion) == sizeof(proc));
+        // Avoids a function-pointer cast warning.
+        memcpy(&pRtlGetVersion, &proc, sizeof(proc));
+
+        RTL_OSVERSIONINFOW rtl{};
+        rtl.dwOSVersionInfoSize = sizeof(rtl);
+        if (pRtlGetVersion(&rtl) < 0) {
+            return info;
+        }
+
+        info.dwMajorVersion = rtl.dwMajorVersion;
+        info.dwMinorVersion = rtl.dwMinorVersion;
+        info.dwBuildNumber = rtl.dwBuildNumber;
+        info.dwPlatformId = rtl.dwPlatformId;
+
+    #ifdef UNICODE
+        memcpy(info.szCSDVersion, rtl.szCSDVersion, sizeof(info.szCSDVersion));
+    #else
+        WideCharToMultiByte(CP_ACP, 0, rtl.szCSDVersion, -1, info.szCSDVersion, sizeof(info.szCSDVersion), nullptr, nullptr);
+    #endif
+        return info;
+    }
+
+    const OSVERSIONINFO * Sphere_GetOSInfo() noexcept
+    {
+        // Thread-safe init since C++11.
+        static const OSVERSIONINFO g_osInfo = Sphere_QueryOsVersion();
+        return &g_osInfo;
+    }
 #endif // !_WIN32
 
 void reserved_stdout_log(lpctstr ptcFormat, ...) noexcept // SPHERE_PRINTFARGS(1,2);

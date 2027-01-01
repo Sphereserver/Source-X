@@ -492,8 +492,12 @@ void CChar::Memory_Fight_Start( const CChar * pTarg )
 	}
 	else
 	{
-		if (Attacker_GetID(pTarg->GetUID()) >= 0)	// I'm already in fight against pTarg, no need of more code
-			return;
+		// I already remember pTarg for some other reason (e.g. MEMORY_IRRITATEDBY from being attacked first,
+		// or MEMORY_HARMEDBY|MEMORY_IRRITATEDBY from OnAttackedBy): turn it into a fight memory too.
+		// Attacker_Add calls this only when pTarg has just been added to m_lastAttackers, so this is the start of
+		// a new fight: Memory_AddTypes also moves the battle point and the timestamp here, as Memory_CreateObj does.
+		// Without MEMORY_FIGHT, Memory_OnTick never calls Memory_Fight_OnTick, so walking away (Memory_Fight_Retreat)
+		// would never remove pTarg from the attacker list.
 		if ( pMemory->IsMemoryTypes(MEMORY_HARMEDBY|MEMORY_SAWCRIME|MEMORY_AGGREIVED))
 			MemTypes = 0;	// I am defending myself rightly.
 		else

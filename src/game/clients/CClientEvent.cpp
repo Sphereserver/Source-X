@@ -523,6 +523,19 @@ void CClient::Event_Item_Drop( CUID uidItem, CPointMap pt, CUID uidOn, uchar gri
 				pObjOn = pItemOn->GetContainer();
 				pt = pItemOn->GetUnkPoint();
 
+				// Stacking on an item inside a container adds weight to that container and to the ones holding it: check them all.
+				if ( pItem->Stack(pItemOn, true) )
+				{
+					for ( CItemContainer* pCont = dynamic_cast<CItemContainer*>(pObjOn); pCont != nullptr; pCont = dynamic_cast<CItemContainer*>(pCont->GetContainer()) )
+					{
+						if ( !pCont->CanContainerHold(pItem, m_pChar, true) )
+						{
+							Event_Item_Drop_Fail(pItem);
+							return;
+						}
+					}
+				}
+
 				if ( ! pItem->Stack( pItemOn ))
 				{
 					if ( pItemOn->IsTypeSpellbook() )
@@ -1344,7 +1357,7 @@ void CClient::Event_VendorBuy(CChar* pVendor, const VendorItem* items, uint uiIt
                     pItemNew->SetTimeoutS(55000); //Growing timer.
                     pVendor->UpdateAnimate(ANIM_ATTACK_1H_SLASH);
                     m_pChar->Sound(SOUND_SNIP);
-                    break;
+                    goto do_consume;    // already equipped: don't put another copy in the backpack
                 }
                 default:
                     break;
@@ -2434,14 +2447,13 @@ void CClient::Event_SingleClick( CUID uid )
 	//	   requests when clicking on obj.
 
     CObjBase * pObj = uid.ObjFind();
-	if (!pObj || (m_pChar == nullptr)) {
+	if (m_pChar == nullptr) {
 		return;
 	}
 
-	if ( !m_pChar->CanSee(pObj) )
+	if (!pObj || !m_pChar->CanSee(pObj))
 	{
-		// ALLNAMES makes this happen as we are running thru an area,
-		// so display no msg. Do not use addObjectRemoveCantSee()
+		// ALLNAMES makes this happen as we are running through an area, so display no msg. Do not use addObjectRemoveCantSee().
 		addObjectRemove(uid);
 		return;
 	}

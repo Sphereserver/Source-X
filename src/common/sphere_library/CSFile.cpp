@@ -492,8 +492,11 @@ bool CSFile::FileExists(lpctstr ptcFilePath) // static
     struct _finddata_t fileinfo;
     fileinfo.attrib = _A_NORMAL;
     intptr_t lFind = _findfirst( ptcFilePath, &fileinfo );
+    if ( lFind == -1 )
+        return false;
 
-    return ( lFind != -1 );
+    _findclose( lFind );
+    return true;
 #else
     // LINUX
     struct stat fileStat;

@@ -1234,9 +1234,8 @@ void CClient::addItemName( CItem * pItem )
 	const CContainer* pCont = dynamic_cast<const CContainer*>(pItem);
 	if ( pCont != nullptr )
 	{
-		// ??? Corpses show hair as an item !!
 		len += snprintf( szName+len, sizeof(szName) - len,
-			g_Cfg.GetDefaultMsg(DEFMSG_CONT_ITEMS), pCont->GetContentCount(), pCont->GetTotalWeight() / WEIGHT_UNITS);
+			g_Cfg.GetDefaultMsg(DEFMSG_CONT_ITEMS), pCont->GetContentCountShown(), pCont->GetTotalWeight() / WEIGHT_UNITS);
 	}
 
 	// obviously damaged ?

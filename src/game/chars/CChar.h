@@ -947,6 +947,12 @@ public:
     bool Skill_CheckSuccess(SKILL_TYPE skill, int iDifficulty, bool fUseBellCurve = true ) const;
 	bool Skill_Wait( SKILL_TYPE skilltry );
 	bool Skill_Start( SKILL_TYPE skill, int iDifficultyIncrease = 0 ); // calc skill progress.
+	// ACTDIFF < 0 after the start (stage and @SkillStart/@Start) cancels the skill at once, but -SKTRIG_FAIL: bound to fail,
+	//  the skill goes on until its timer and then fails (a melody played badly).
+	bool Skill_IsCancelledAtStart() const noexcept
+	{
+		return (m_Act_Difficulty < 0) && (m_Act_Difficulty != -SKTRIG_FAIL);
+	}
 	void Skill_Fail( bool fCancel = false );
 	int Skill_Stroke();				// Strokes in crafting skills, calling for SkillStroke trig
 	ANIM_TYPE Skill_GetAnim( SKILL_TYPE skill);
@@ -1140,6 +1146,8 @@ public:
 	}
     bool	Attacker_Add(CChar * pChar, int iThreat = 0);
 	CChar * Attacker_GetLast() const;
+	int64 _iTimeRangedStep = 0;		// Last step taken while using a ranged weapon.
+	int64 _iTimeRecoilEnd = 0;		// When the recoil of the weapon ends (a step of a NPC overwrites its timer).
 	bool	Attacker_Delete(std::vector<LastAttackers>::iterator &itAttacker, bool fForced = false, ATTACKER_CLEAR_TYPE type = ATTACKER_CLEAR_FORCED);
 	bool	Attacker_Delete(int attackerIndex, bool fForced = false, ATTACKER_CLEAR_TYPE type = ATTACKER_CLEAR_FORCED);
 	bool	Attacker_Delete(const CChar * pChar, bool fForced = false, ATTACKER_CLEAR_TYPE type = ATTACKER_CLEAR_FORCED);
@@ -1217,6 +1225,7 @@ public:
 	bool CheckCorpseCrime( CItemCorpse *pCorpse, bool fLooting, bool fTest );
 	CItemCorpse * FindMyCorpse( bool fIgnoreLOS = false, int iRadius = 2) const;
 	CItemCorpse * MakeCorpse( bool fFrontFall );
+    bool Anim_HasDieForward() const;
     bool RaiseCorpse( CItemCorpse * pCorpse );
 
     enum class DeathRequestResult

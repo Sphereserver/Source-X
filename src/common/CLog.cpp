@@ -48,6 +48,15 @@ int CEventLog::EventDebug(lpctstr pszFormat, ...) noexcept
     return iret;
 }
 
+int CEventLog::EventDeprecated(lpctstr pszFormat, ...) noexcept
+{
+    va_list vargs;
+    va_start(vargs, pszFormat);
+    const int iret = VEvent(LOGL_DEPRECATED, pszFormat, CTCOL_YELLOW, vargs);
+    va_end(vargs);
+    return iret;
+}
+
 int CEventLog::EventError(lpctstr pszFormat, ...) noexcept
 {
     va_list vargs;
@@ -208,6 +217,15 @@ bool CLog::_OpenLog( lpctstr pszBaseDirName )	// name set previously.
 	if ( CSFileText::_Open( sFileName.GetBuffer(), OF_SHARE_DENY_NONE|OF_READWRITE|OF_TEXT ) )
 	{
 		setvbuf(_pStream, nullptr, _IONBF, 0);
+
+	    // If this is a new file, write the UTF-8 BOM.
+	    fseek(_pStream, 0, SEEK_END);
+	    if ( ftell(_pStream) == 0 )
+	    {
+	        static const unsigned char kUtf8Bom[3] = { 0xEF, 0xBB, 0xBF };
+	        fwrite(kUtf8Bom, 1, sizeof(kUtf8Bom), _pStream);
+	    }
+
 		return true;
 	}
 	return false;
@@ -259,7 +277,11 @@ int CLog::EventStr( dword dwMask, lpctstr pszMsg, ConsoleTextColor iLogColor) no
 			case LOGL_WARN:
                 pszLabel = "WARNING:";
                 iLogTypeColor = CTCOL_RED;
-				break;
+		        break;
+		    case LOGL_DEPRECATED:
+		        pszLabel = "DEPRECATED:";
+		        iLogTypeColor = CTCOL_YELLOW;
+		        break;
 		}
 
 		// Get the script context. (if there is one)
@@ -285,7 +307,7 @@ int CLog::EventStr( dword dwMask, lpctstr pszMsg, ConsoleTextColor iLogColor) no
 			if ( pszLabel )	// some sort of error
 			{
 				g_Serv.PrintStr( iLogTypeColor, pszLabel );
-                if ((dwMask & 0x07) == LOGL_WARN)
+			    if (((dwMask & LOGL_QTY) == LOGL_WARN) || ((dwMask & LOGL_QTY) == LOGL_DEPRECATED))
                 {
                     iLogTextColor = CTCOL_DEFAULT;
                 }

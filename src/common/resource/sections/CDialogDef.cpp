@@ -598,7 +598,7 @@ bool CDialogDef::GumpSetup( int iPage, CClient * pClient, CObjBase * pObjSrc, lp
         while ( s.ReadKey())
         {
             CScriptExprContext scpContext{._pScriptObjI = m_pObj};
-            expr_parser.ParseScriptText( s.GetKeyBuffer(), scpContext, CScriptParserBufs::GetCScriptTriggerArgsPtr(), pClient->GetChar() );
+            expr_parser.ParseScriptText( s.GetKeyBuffer(), s.GetKeyBufferCapacityFrom(s.GetKeyBuffer()), scpContext, CScriptParserBufs::GetCScriptTriggerArgsPtr(), pClient->GetChar() );
             m_sText.emplace_back(false) = s.GetKey();
         }
     }
@@ -617,7 +617,7 @@ bool CDialogDef::GumpSetup( int iPage, CClient * pClient, CObjBase * pObjSrc, lp
     int64 iSizes[2];
     tchar * pszBuf = s.GetKeyBuffer();
     CScriptExprContext scpContext{._pScriptObjI = m_pObj};
-    expr_parser.ParseScriptText( pszBuf, scpContext, CScriptParserBufs::GetCScriptTriggerArgsPtr(), pClient->GetChar() );
+    expr_parser.ParseScriptText( pszBuf, s.GetKeyBufferCapacityFrom(pszBuf), scpContext, CScriptParserBufs::GetCScriptTriggerArgsPtr(), pClient->GetChar() );
 
     Str_ParseCmds( pszBuf, iSizes, ARRAY_COUNT(iSizes) );
     m_x	= (int)(iSizes[0]);

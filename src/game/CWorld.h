@@ -161,7 +161,6 @@ private:
 	// Special purpose timers.
 	bool	_fSaveNotificationSent;		// has notification been sent?
 	int64	_iTimeLastWorldSave;		// when to auto do the worldsave ?
-	int64	_iTimeLastDeadRespawn;		// when to res dead NPC's ?
 	int64	_iTimeLastCallUserFunc;		// when to call next user func
 	ullong	m_ticksWithoutMySQL;		// MySQL should be running constantly if MySQLTicks is true, keep here record of how much ticks since Sphere is not connected.
 
@@ -230,7 +229,7 @@ public:
 		return _Ticker.IsTicking();
 	}
 	void Restock();
-	void RespawnDeadNPCs();
+	void Respawn(bool fRemove);
 
 	static bool OpenScriptBackup(CScript& s, lpctstr pszBaseDir, lpctstr pszBaseName, int savecount);
     bool CheckAvailableSpaceForSave(bool fStatics);

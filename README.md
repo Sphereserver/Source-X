@@ -216,7 +216,7 @@ See [Contributors' Guide](CONTRIBUTING.md) for details.
 
 ## Licensing
 
-Copyright 2026 SphereServer development team.  
+Copyright 2027 SphereServer development team.  
 
 Licensed under the Apache License, Version 2.0 (the "License").  
 You may not use any file of this project except in compliance with the License.  
